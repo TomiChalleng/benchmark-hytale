@@ -25,6 +25,12 @@ sudo archlinux-java set java-25-openjdk
 4. **Do not use the computer while the benchmark runs.** Even moving windows uses CPU.
 5. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle.
 
+## Memory: the heap in the comparison file
+
+The server's heap is set in the comparison file (`jvmArgs`), and it must be the same on both sides unless memory is what you are comparing. `chunks-generation` needs `-Xms8G -Xmx8G` (decision 0006): with less, the heap fills during the generation, the server starts unloading chunks in a hurry and a full collection can stop it for about a second inside the measured window.
+
+So the machine needs about 12 GB of RAM or more. With less, use a smaller heap on both sides: the comparison stays fair, but noisier, and its numbers are not comparable with those of an 8 GB heap.
+
 ## Keep a fixed copy of each server version
 
 The launcher can update the files in its install folder at any moment, even in the middle of a comparison. Copy each version to its own folder and point the comparison files there:

@@ -6,7 +6,7 @@
     "mods": [],
     "earlyMods": [],
     "hyinitJar": null,
-    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+    "jvmArgs": ["-Xms8G", "-Xmx8G"]
   },
   "b": {
     "name": "with-my-mod",
@@ -15,6 +15,6 @@
     "mods": ["path/to/MyMod.jar"],
     "earlyMods": [],
     "hyinitJar": null,
-    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+    "jvmArgs": ["-Xms8G", "-Xmx8G"]
   }
 }

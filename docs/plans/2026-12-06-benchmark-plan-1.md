@@ -39,7 +39,7 @@ With what was learned in Tasks 10 and 11 and a second look at the stable server 
 4. The first real run no longer expects zero `likely` verdicts: with 3 runs per side some are expected from noise alone (Task 13).
 5. The test laptop has a small system disk: server copies, worlds, results and the Gradle cache live on the large disk (see `STATUS.md`). The machine guide gains this and the Java requirement (a JDK 25, not only a JRE).
 6. Review focus: new tests from Task 10 added, and a sixth item for relative paths.
-7. Decision 0005 (the user's, after looking at other benchmarks): in quick mode, run directories live on tmpfs. It becomes the first piece of Task 12. The notes Tasks 13 and 14 write become 0006 and 0007.
+7. Decision 0005 (the user's, after looking at other benchmarks): in quick mode, run directories live on tmpfs. It becomes the first piece of Task 12. The notes Tasks 13 and 14 write become 0006 and 0007 (later 0007 and 0008, after decision 0006 closed Task 12).
 8. Whole-branch review by a separate reviewer (after Task 11c): fixed the three important findings (reference worlds checked against the scenario in the agent, before quick runs and after `prepare-world`; `prepare-world` requires a clean exit and copies atomically; results save `comparison.json` and the report lists A and B) and five small ones (nearest-rank floating point, tick buffer coverage, `nanoTime` deadlines, `bench quick` refuses full-mode scenarios, guide formatting). Deferred to their tasks: see Tasks 12 and 13.
 
 ## Global constraints
@@ -416,34 +416,34 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [x] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
 - [x] **Step 3:** implement.
 - [x] **Step 4:** `./gradlew :agent:test`. Expected: PASS.
-- [ ] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`, and record the total duration of the quick mode in `STATUS.md`.
+- [x] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`, and record the total duration of the quick mode in `STATUS.md`.
   - First run (2026-12-07, `radius: 8`, `warmupRadius: 4`): 6 runs of 31-32 s, no error; generation 4.7 s (about 16 ms per chunk). Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `Tick` metrics 8-18 %.
   - **User decision (2026-12-07): quality comes first.** The radius is not chosen to make the generation last 30-45 s, but by the measured noise: compare the coefficient of variation of each metric at `radius` 8, 24 and, if it still drops clearly, 32 (with `measurementSeconds` raised to 180 for margin), and keep the radius beyond which it stops dropping. `warmupRadius` goes to 8, which still fits in the 15 s of warm-up.
-  - Outcome so far: radius 24 has the lowest noise in the `Tick` metrics; radius 32 is better for the `Chunks` metrics but fills the 4 GB heap (a full collection of about 1.1 s inside the window), so the scenario is at radius 24. The memory margin there is small (heap after a GC up to about 3.5 GB of 4 GB): the user decides between keeping it, radius 20, or a larger heap in the noise comparison. See `STATUS.md` for every run.
-- [ ] **Step 6:** commit `feat(agent): chunks-generation focused scenario`.
+  - Outcome: radius 24 has the lowest noise in the `Tick` metrics; radius 32 is better for the `Chunks` metrics but fills the 4 GB heap (a full collection of about 1.1 s inside the window), so the scenario is at radius 24. With a 4 GB heap the margin there was small (91-96 % of the heap in use before a GC, above the 85 % where the server starts its "desperate unloading"). User decision: keep radius 24 and give the comparisons a larger heap, accepted only with no full collection and below 85 % in all 6 runs. 6 GB reached 90 % (during boot); 8 GB stayed at 66-74 % with the same noise, so comparisons with `chunks-generation` use `-Xms8G -Xmx8G` (decision 0006). Quick mode: 6 runs of 51-53 s, 5 min 14 s in total. See `STATUS.md` for every run.
+- [x] **Step 6:** commit `feat(agent): chunks-generation focused scenario` (ab9ab94; the `GC` metrics in 5f3513c; the heap decision in its own commit).
 
 ### Task 13: Noise test and quick-mode calibration
 
 **Files:**
-- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0006-quick-mode-calibration.md`
+- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0007-quick-mode-calibration.md`
 - Modify: `scenarios/chunks-generation.json` (calibrated values)
 
 **Context the user needs before deciding:** with 3 runs per side, the bootstrap interval only excludes zero if all 3 runs of B are above (or all below) the 3 of A. With pure noise, that happens in 2 of the 20 possible orderings: 10 % per metric. With about 10 metrics, some false "likely" verdict will almost always show up, unless the threshold absorbs it. With 4 runs per side the rate drops to 2.9 % (2 of 70); with 5, to 0.8 % (2 of 252).
 
 - [ ] **Step 1: simulation test.** For n ∈ {3, 4, 5}, coefficients of variation (CV) ∈ {1 %, 3 %, 5 %} and threshold 0.05, simulate 2,000 A/A comparisons with synthetic normal values (fixed seed). Print the table of the `IMPROVEMENT`/`REGRESSION` rate. Assertion: with n = 3 and threshold 0, the rate is 0.10 ± 0.03.
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*FalsePositiveRateTest' -i`. Expected: PASS, with the table in the output.
-- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0006 the duration, the verdicts and the observed CV of each metric.
-- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0006 the CV of each metric with and without the settings.
-- [ ] **From the whole-branch review, for note 0006:** count metrics near zero (`ticks_over_budget`) get a `likely` verdict from one GC pause per run, because the zero-median rule has no threshold and a 0→1 change is −100 %; consider an absolute floor. Also check in the first real runs whether the mean frequency of mostly idle cores triggers false throttling warnings.
+- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0007 the duration, the verdicts and the observed CV of each metric.
+- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0007 the CV of each metric with and without the settings.
+- [ ] **From the whole-branch review, for note 0007:** count metrics near zero (`ticks_over_budget`) get a `likely` verdict from one GC pause per run, because the zero-median rule has no threshold and a 0→1 change is −100 %; consider an absolute floor. Also check in the first real runs whether the mean frequency of mostly idle cores triggers false throttling warnings.
 - [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria, in this order (user decision, 2026-12-07: quality comes first): 1, the three repetitions give only `no change` or `inconclusive`; 2, as short as criterion 1 allows, ideally about 5 minutes. If 1 needs much longer runs, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 
 ### Task 14: Minimal sensitivity check and closing the plan
 
 **Files:**
-- Create: `docs/decisions/0007-minimal-sensitivity.md`
+- Create: `docs/decisions/0008-minimal-sensitivity.md`
 - Modify: `README.md` (how to use `bench`), `STATUS.md`, `docs/review/checklist.md`
 
 - [ ] **Step 1 (the user):** create `comparisons/sensitivity.local.json`, with B equal to A plus `-XX:ActiveProcessorCount=3` in `jvmArgs`. Run `./bench quick chunks-generation --comparison comparisons/sensitivity.local.json`. Expected: `generation_total_ms` gives `likely regression` (decision 0002, Q2: generation threads depend on `availableProcessors`).
-- [ ] **Step 2:** record the result in note 0007. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
+- [ ] **Step 2:** record the result in note 0008. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
 - [ ] **Step 3:** commit `docs: close plan 1`.
