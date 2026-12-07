@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkSet;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
+import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
+import io.github.tomichalleng.benchmark.agent.gc.GcSource;
 import io.github.tomichalleng.benchmark.format.Direction;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -63,6 +65,8 @@ class ChunksGenerationFlowTest {
     private int warmupSeconds = 15;
     private int measurementSeconds = 120;
     private TickSource ticks = ChunksGenerationFlowTest::ticks;
+    /** What the JVM's collectors report; nothing happens unless a test says otherwise. */
+    private GcSource gc = () -> new GcSnapshot(0, 0, 0);
 
     @BeforeEach
     void setUp() {
@@ -81,7 +85,7 @@ class ChunksGenerationFlowTest {
         var scenario = new Scenario("chunks-generation", "quick", "worlds/chunks-generation", SEED, warmupSeconds,
                 measurementSeconds, 3, 0.05, parameters, Map.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        new AgentFlow(config, ticks, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
+        new AgentFlow(config, ticks, gc, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
                 .onServerBooted();
         scheduler.runAll();
     }
@@ -139,7 +143,8 @@ class ChunksGenerationFlowTest {
         assertEquals(5, metric(result, "tick_max_ms").value(), 1e-9, "only ticks of the measured generation");
         Set<String> names = result.metrics().stream().map(Metric::name).collect(Collectors.toSet());
         assertEquals(Set.of("generation_total_ms", "generation_chunk_p50_ms", "generation_chunk_p95_ms",
-                "tick_mean_ms", "tick_p50_ms", "tick_p95_ms", "tick_p99_ms", "tick_max_ms", "ticks_over_budget"), names,
+                "tick_mean_ms", "tick_p50_ms", "tick_p95_ms", "tick_p99_ms", "tick_max_ms", "ticks_over_budget",
+                "gc_pause_total_ms", "gc_pauses", "gc_full_collections"), names,
                 "no ticks_measured: its window depends on how long the generation took");
         assertEquals(1, shutdowns);
     }
@@ -165,6 +170,26 @@ class ChunksGenerationFlowTest {
         boot("measure");
 
         assertNull(result().error());
+    }
+
+    @Test
+    void gcMetricsCoverTheMeasuredGenerationOnly() throws Exception {
+        // One 10 ms pause every 100 ms since boot; a full collection during the warm-up
+        // generation (boot + 0.5 s) and another during the measured one (boot + 16 s).
+        gc = () -> {
+            long elapsed = scheduler.nowNanos() - BOOT;
+            long pauses = elapsed / (100 * MILLISECOND);
+            long full = (elapsed >= 500 * MILLISECOND ? 1 : 0) + (elapsed >= 16 * SECOND ? 1 : 0);
+            return new GcSnapshot(pauses, pauses * 10, full);
+        };
+
+        boot("measure");
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals(250, metric(result, "gc_pause_total_ms").value(), 1e-9); // [boot + 15 s, boot + 17.5 s]
+        assertEquals(25, metric(result, "gc_pauses").value(), 1e-9);
+        assertEquals(1, metric(result, "gc_full_collections").value(), 1e-9);
     }
 
     // ---------- what makes the result carry an error ----------

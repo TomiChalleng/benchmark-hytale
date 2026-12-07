@@ -2,6 +2,8 @@ package io.github.tomichalleng.benchmark.agent;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
+import io.github.tomichalleng.benchmark.agent.gc.GcSource;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
@@ -37,6 +39,7 @@ public final class AgentFlow {
 
     private final AgentConfig config;
     private final TickSource ticks;
+    private final GcSource gc;
     private final WorldProbe world;
     private final ChunkWorld chunks;
     private final Runnable shutdown;
@@ -47,16 +50,18 @@ public final class AgentFlow {
     /**
      * @param config        what the orchestrator asked for
      * @param ticks         where the tick durations are read from
+     * @param gc            where the garbage-collection pauses are read from
      * @param world         what the server loaded
      * @param chunks        the world's chunks, for {@code chunks-generation}
      * @param shutdown      shuts the server down
      * @param scheduler     the clock and the timer
      * @param hytaleVersion the server version, written into the result
      */
-    public AgentFlow(AgentConfig config, TickSource ticks, WorldProbe world, ChunkWorld chunks, Runnable shutdown,
-            Scheduler scheduler, String hytaleVersion) {
+    public AgentFlow(AgentConfig config, TickSource ticks, GcSource gc, WorldProbe world, ChunkWorld chunks,
+            Runnable shutdown, Scheduler scheduler, String hytaleVersion) {
         this.config = config;
         this.ticks = ticks;
+        this.gc = gc;
         this.world = world;
         this.chunks = chunks;
         this.shutdown = shutdown;
@@ -83,6 +88,12 @@ public final class AgentFlow {
                     + ", but the server keeps only 5 minutes of ticks (at most " + MAX_MEASUREMENT_SECONDS + " s)");
             return;
         }
+        try {
+            gc.read(); // an unknown collector fails now, not after the warm-up
+        } catch (RuntimeException e) {
+            finish(List.of(), 0, gcError(e));
+            return;
+        }
         switch (scenario.name()) {
             case "idle" -> startIdle(scenario);
             case "chunks-generation" -> startChunksGeneration(scenario, bootNanos);
@@ -96,11 +107,15 @@ public final class AgentFlow {
         // Two timers, one inside the other: the second one is set when the first one fires.
         scheduler.after(Duration.ofSeconds(scenario.warmupSeconds()), () -> {
             long start = scheduler.nowNanos();
-            scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> {
-                long end = scheduler.nowNanos();
-                TickReading reading = readTicks(start, end);
-                finish(reading.metrics(), (end - start) / 1e9, reading.error());
-            });
+            GcSnapshot gcAtStart;
+            try {
+                gcAtStart = gc.read();
+            } catch (RuntimeException e) {
+                finish(List.of(), 0, gcError(e));
+                return;
+            }
+            scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()),
+                    () -> finishWindow(start, scheduler.nowNanos(), gcAtStart, List.of(), true));
         });
     }
 
@@ -119,19 +134,23 @@ public final class AgentFlow {
         var generation = new ChunksGenerationScenario(parameters, chunks, scheduler, scenario.warmupSeconds(),
                 scenario.measurementSeconds());
         generation.run(bootNanos, new ChunksGenerationScenario.Listener() {
+            private volatile GcSnapshot gcAtStart;
+
+            @Override
+            public void started() {
+                try {
+                    gcAtStart = gc.read();
+                } catch (RuntimeException e) {
+                    finish(List.of(), 0, gcError(e));
+                }
+            }
+
             @Override
             public void measured(long startNanos, long endNanos, long[] latenciesNanos) {
-                double seconds = (endNanos - startNanos) / 1e9;
-                TickReading reading = readTicks(startNanos, endNanos);
-                if (reading.error() != null) {
-                    finish(List.of(), seconds, reading.error());
-                    return;
-                }
                 // ticks_measured is left out: this window lasts as long as the generation, so a
                 // faster generation has fewer ticks, which would read as a regression.
-                List<Metric> metrics = new ArrayList<>(ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos));
-                reading.metrics().stream().filter(m -> !m.name().equals("ticks_measured")).forEach(metrics::add);
-                finish(metrics, seconds, null);
+                finishWindow(startNanos, endNanos, gcAtStart,
+                        ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos), false);
             }
 
             @Override
@@ -160,6 +179,39 @@ public final class AgentFlow {
         } catch (RuntimeException | LinkageError e) {
             return "could not check the world: " + e;
         }
+    }
+
+    /**
+     * Ends a measured window: the scenario's own metrics, then the {@code Tick} and {@code GC}
+     * metrics of [start, end].
+     *
+     * @param keepTicksMeasured whether {@code ticks_measured} is reported (only for fixed windows)
+     */
+    private void finishWindow(long startNanos, long endNanos, GcSnapshot gcAtStart, List<Metric> scenarioMetrics,
+            boolean keepTicksMeasured) {
+        double seconds = (endNanos - startNanos) / 1e9;
+        TickReading reading = readTicks(startNanos, endNanos);
+        if (reading.error() != null) {
+            finish(List.of(), seconds, reading.error());
+            return;
+        }
+        GcSnapshot gcAtEnd;
+        try {
+            gcAtEnd = gc.read();
+        } catch (RuntimeException e) {
+            finish(List.of(), seconds, gcError(e));
+            return;
+        }
+        List<Metric> metrics = new ArrayList<>(scenarioMetrics);
+        reading.metrics().stream()
+                .filter(m -> keepTicksMeasured || !m.name().equals("ticks_measured"))
+                .forEach(metrics::add);
+        metrics.addAll(gcAtEnd.metricsSince(gcAtStart));
+        finish(metrics, seconds, null);
+    }
+
+    private static String gcError(RuntimeException e) {
+        return "could not measure garbage collection: " + e.getMessage();
     }
 
     /** The {@code Tick} metrics of a window, or why there are none. */

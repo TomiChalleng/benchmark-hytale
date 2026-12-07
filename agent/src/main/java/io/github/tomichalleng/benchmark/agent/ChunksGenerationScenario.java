@@ -25,6 +25,9 @@ final class ChunksGenerationScenario {
     /** Hears how the generation ended. */
     interface Listener {
 
+        /** The measured generation is about to start (the window starts now). */
+        void started();
+
         /** The measured square was generated between {@code startNanos} and {@code endNanos}. */
         void measured(long startNanos, long endNanos, long[] latenciesNanos);
 
@@ -90,6 +93,7 @@ final class ChunksGenerationScenario {
             return;
         }
         timeLimit(Phase.MEASURING, "the measured generation");
+        listener.started();
         long startNanos = scheduler.nowNanos();
         driver.generate(parameters.measuredChunks()).whenComplete((latencies, error) -> {
             long endNanos = scheduler.nowNanos(); // now, on the thread that completed the last chunk

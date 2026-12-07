@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
+import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
+import io.github.tomichalleng.benchmark.agent.gc.GcSource;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunConfig;
@@ -39,6 +41,8 @@ class AgentFlowTest {
     private Path resultFile;
     private final FakeScheduler scheduler = new FakeScheduler(BOOT);
     private int shutdowns;
+    /** What the JVM's collectors report; nothing happens unless a test says otherwise. */
+    private GcSource gc = () -> new GcSnapshot(0, 0, 0);
 
     @BeforeEach
     void setUp() {
@@ -60,7 +64,7 @@ class AgentFlowTest {
             WorldProbe world) {
         var scenario = new Scenario(name, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        return new AgentFlow(config, ticks, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
+        return new AgentFlow(config, ticks, gc, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
     }
 
     /** The idle scenario never asks for chunks. */
@@ -94,6 +98,17 @@ class AgentFlowTest {
             durations[i] = (inside ? 10 : 50) * MILLISECOND;
         }
         return new TickSamples(timestamps, durations);
+    }
+
+    /**
+     * A collector that pauses steadily: one 10 ms pause every 100 ms since boot, plus a full
+     * collection at boot + 1 s (before the window) and another at boot + 4 s (inside it).
+     */
+    private GcSnapshot gcByTime() {
+        long elapsed = scheduler.nowNanos() - BOOT;
+        long pauses = elapsed / (100 * MILLISECOND);
+        long full = (elapsed >= SECOND ? 1 : 0) + (elapsed >= 4 * SECOND ? 1 : 0);
+        return new GcSnapshot(pauses, pauses * 10, full);
     }
 
     private RunResult result() throws Exception {
@@ -229,6 +244,46 @@ class AgentFlowTest {
         }).onServerBooted();
 
         assertTrue(result().error().contains("universe not ready"), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    // ---------- garbage collection ----------
+
+    @Test
+    void idleReportsTheGcPausesOfTheWindow() throws Exception {
+        gc = this::gcByTime;
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals(300, metric(result, "gc_pause_total_ms")); // 30 pauses of 10 ms in [boot + 2 s, boot + 5 s]
+        assertEquals(30, metric(result, "gc_pauses"));
+        assertEquals(1, metric(result, "gc_full_collections")); // the one at boot + 1 s was before the window
+    }
+
+    @Test
+    void anUnknownCollectorProducesAnErrorBeforeWaiting() throws Exception {
+        gc = () -> {
+            throw new IllegalStateException("unknown garbage collector 'Mystery GC': the agent cannot tell its pauses");
+        };
+
+        flow("measure", 2, 3, AgentFlowTest::neverRead).onServerBooted();
+
+        assertTrue(result().error().contains("Mystery GC"), result().error());
+        assertEquals(1, shutdowns);
+        assertTrue(scheduler.isEmpty(), "nothing is scheduled");
+    }
+
+    @Test
+    void prepareModeDoesNotReadTheGc() throws Exception {
+        gc = () -> {
+            throw new AssertionError("prepare mode measures nothing");
+        };
+
+        flow("prepare", 10, 60, AgentFlowTest::neverRead).onServerBooted();
+
+        assertNull(result().error());
         assertEquals(1, shutdowns);
     }
 

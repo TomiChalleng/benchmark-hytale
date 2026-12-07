@@ -145,7 +145,7 @@ Decided by the user: two modes.
 | --- | --- | --- |
 | Tick | Tick duration: mean, p50, p95, p99 and max; ticks over the 33 ms budget (30 TPS) | Own counters |
 | Subsystems | Time per system or subsystem per tick (AI, physics, chunk generation and loading, lighting, network) | Own counters. A fine-grained breakdown may need Mixin on the ECS system loop (decision 0002: the server already keeps per-system timings) |
-| Memory | GC pauses (count, total, max), allocation rate, heap after each GC | Java Flight Recorder (JFR) |
+| Memory | GC pauses (count, total, max), allocation rate, heap after each GC | Java Flight Recorder (JFR). Plan 1 already reports, in a `GC` group, `gc_pause_total_ms`, `gc_pauses` and `gc_full_collections`, read with the standard `GarbageCollectorMXBean`s over the same window as the ticks (user decision, 2026-12-07): a stop-the-world pause that falls between two ticks is part of no tick's duration, so the `Tick` metrics can miss it |
 | Chunks | Chunks generated, loaded from disk and sent; generation and loading latency | Own counters |
 | Network | Bytes and packets that would be sent per player, by packet type | Simulated connection of the fake players |
 | Entities | Number of entities and NPCs over time | Own counters |
