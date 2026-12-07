@@ -40,6 +40,7 @@ public final class Main {
             switch (command) {
                 case Command.Quick quick -> quick(quick);
                 case Command.Compare compare -> System.out.println("Report: " + QuickRunner.compare(compare.resultsDir()));
+                case Command.PrepareWorld prepare -> prepareWorld(prepare);
             }
             return OK;
         } catch (RunFailedException e) {
@@ -64,5 +65,20 @@ public final class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(runner::stop, "stop-server"));
         Path dir = runner.run(scenario, comparison, command.agentJar());
         System.out.println("Report: " + dir.resolve("report.md"));
+    }
+
+    private static void prepareWorld(Command.PrepareWorld command)
+            throws IOException, InvalidFormatException, RunFailedException {
+        Scenario scenario = JsonFormat.readScenario(Files.readString(command.scenario()));
+        Comparison comparison = Comparison.read(command.comparison());
+        WorldPreparer preparer = new WorldPreparer(Path.of("results"), ServerCommand::build);
+        Runtime.getRuntime().addShutdownHook(new Thread(preparer::stop, "stop-server"));
+        System.out.println("Preparing the world of " + scenario.name() + " with configuration " + comparison.a().name());
+        Path world = preparer.prepare(scenario, comparison.a(), command.agentJar(), command.output());
+        System.out.println("World ready: " + world);
+        Path expected = Path.of(scenario.referenceWorld()).toAbsolutePath().normalize();
+        if (!expected.equals(world)) {
+            System.out.println("Note: the scenario expects its world at " + expected);
+        }
     }
 }

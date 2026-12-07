@@ -7,6 +7,7 @@ import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import io.github.tomichalleng.benchmark.orchestrator.execution.Comparison;
 import io.github.tomichalleng.benchmark.orchestrator.execution.Configuration;
+import io.github.tomichalleng.benchmark.orchestrator.execution.FileTrees;
 import io.github.tomichalleng.benchmark.orchestrator.execution.PlannedRun;
 import io.github.tomichalleng.benchmark.orchestrator.execution.RunDirectory;
 import io.github.tomichalleng.benchmark.orchestrator.execution.RunFailedException;
@@ -30,9 +31,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Runs a whole comparison: every run of the ABBA plan, one after the other, and
@@ -58,7 +57,7 @@ public final class QuickRunner {
     private static final Duration SAMPLE_PERIOD = Duration.ofSeconds(1);
     /** Time for the server to boot and shut down, on top of warm-up and measurement. */
     private static final Duration BOOT_AND_SHUTDOWN = Duration.ofSeconds(120);
-    private static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
+    static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
     private static final String CONDITIONS = "conditions.json";
     private static final String REPORT = "report.md";
 
@@ -66,11 +65,7 @@ public final class QuickRunner {
     private final CommandFactory commands;
     private final MachineReader machine;
 
-    // stop() is called from another thread (the shutdown hook). Both fields are only
-    // read or written while holding "lock", so that thread always sees their latest values.
-    private final Object lock = new Object();
-    private ServerProcess active;
-    private boolean stopped;
+    private final ActiveServer server = new ActiveServer();
 
     /**
      * @param resultsRoot where each comparison gets its own directory, for example {@code results}
@@ -103,7 +98,7 @@ public final class QuickRunner {
             throw new NoSuchFileException(agentJar.toString(), null,
                     "agent JAR not found; build it with './gradlew :agent:shadowJar'");
         }
-        checkNotStopped();
+        server.checkNotStopped();
 
         Files.createDirectories(resultsRoot);
         Path dir = Files.createDirectory(
@@ -135,14 +130,7 @@ public final class QuickRunner {
      * Called from the shutdown hook when the user presses Ctrl+C.
      */
     public void stop() {
-        ServerProcess server;
-        synchronized (lock) {
-            stopped = true;
-            server = active;
-        }
-        if (server != null) {
-            server.close();
-        }
+        server.stop();
     }
 
     /**
@@ -168,7 +156,7 @@ public final class QuickRunner {
                 scenario.runsPerSide());
 
         Path report = resultsDir.resolve(REPORT);
-        Files.writeString(report, MarkdownReport.generate(scenario.name(), scenario.mode(), metrics, runs, parameters));
+        Files.writeString(report, MarkdownReport.generate(scenario, metrics, runs, parameters));
         return report;
     }
 
@@ -183,38 +171,19 @@ public final class QuickRunner {
         MachineConditions conditions;
         // Resources are closed in reverse order: first the server, then the sampler.
         try (MachineSampler sampler = MachineSampler.start(machine, SAMPLE_PERIOD);
-                ServerProcess server = launch(command, runDir)) {
-            server.awaitResult(limit);
+                ServerProcess process = server.launch(command, runDir)) {
+            process.awaitResult(limit);
             conditions = sampler.finish();
         } finally {
-            synchronized (lock) {
-                active = null;
-            }
+            server.finished();
         }
         Files.writeString(runDir.resolve(CONDITIONS), JsonFormat.write(conditions));
 
         readRun(dir, run); // fails here if the result is unreadable or reports an error
         // The copies of the world and the mods are big and are no longer needed.
         // On failure we never get here, so they are kept for diagnosis.
-        deleteTree(runDir.resolve("universe"));
-        deleteTree(runDir.resolve("mods"));
-    }
-
-    /** Starts the server and records it as the active one, unless stop() came first. */
-    private ServerProcess launch(List<String> command, Path runDir) throws IOException {
-        synchronized (lock) {
-            checkNotStopped();
-            active = ServerProcess.launch(command, runDir);
-            return active;
-        }
-    }
-
-    private void checkNotStopped() {
-        synchronized (lock) {
-            if (stopped) {
-                throw new IllegalStateException("the benchmark was stopped; no more servers are started");
-            }
-        }
+        FileTrees.delete(runDir.resolve("universe"));
+        FileTrees.delete(runDir.resolve("mods"));
     }
 
     /** Reads and checks what one run left behind. */
@@ -247,19 +216,9 @@ public final class QuickRunner {
      * A UDP port that is free right now (the server listens on UDP). The system picks
      * it; we close the socket at once so the server can take it.
      */
-    private static int freeUdpPort() throws IOException {
+    static int freeUdpPort() throws IOException {
         try (DatagramSocket socket = new DatagramSocket(0)) {
             return socket.getLocalPort();
-        }
-    }
-
-    /** Deletes a folder and everything inside it, like {@code rm -r}. */
-    private static void deleteTree(Path root) throws IOException {
-        try (Stream<Path> paths = Files.walk(root)) {
-            // Deepest paths first, so every folder is empty when its turn comes.
-            for (Path path : (Iterable<Path>) paths.sorted(Comparator.reverseOrder())::iterator) {
-                Files.delete(path);
-            }
         }
     }
 }

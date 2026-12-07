@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Reads and writes the benchmark's JSON files.
@@ -56,6 +59,18 @@ public final class JsonFormat {
 
     public static RunConfig readRunConfig(String json) throws InvalidFormatException {
         return fromJson(json, RunConfig.class, "run config");
+    }
+
+    /**
+     * The {@code config.json} of a new Hytale world: the seed and the scenario's world
+     * settings (decision 0002, Q3 and Q12). The settings go in name order, so the file
+     * is always the same.
+     */
+    public static String writeWorldConfig(long seed, Map<String, Object> worldSettings) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("Seed", seed);
+        config.putAll(new TreeMap<>(worldSettings));
+        return toJson(config);
     }
 
     public static ComparisonSpec readComparison(String json) throws InvalidFormatException {

@@ -1,6 +1,7 @@
 package io.github.tomichalleng.benchmark.orchestrator.report;
 
 import io.github.tomichalleng.benchmark.format.MachineConditions;
+import io.github.tomichalleng.benchmark.format.Scenario;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Interval;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Writes the comparison report in Markdown, readable on GitHub.
@@ -33,21 +35,20 @@ public final class MarkdownReport {
     }
 
     /**
-     * @param scenario   scenario name
-     * @param mode       {@code quick} or {@code full}
+     * @param scenario   the scenario (its name, mode and world settings are printed)
      * @param metrics    one comparison per metric, already in the order they should appear
      * @param runs       the runs, in the order they were executed
      * @param parameters the statistical settings
      */
-    public static String generate(String scenario, String mode, List<MetricComparison> metrics,
+    public static String generate(Scenario scenario, List<MetricComparison> metrics,
             List<RunRecord> runs, StatisticsParameters parameters) {
         StringBuilder out = new StringBuilder();
-        out.append("# Report: ").append(scenario).append(" (").append(mode).append(")\n");
+        out.append("# Report: ").append(scenario.name()).append(" (").append(scenario.mode()).append(")\n");
         appendWarnings(out, runs);
         appendSummary(out, metrics);
         appendMetricGroups(out, metrics);
         appendMachineConditions(out, runs);
-        appendParameters(out, parameters);
+        appendParameters(out, parameters, scenario);
         return out.toString();
     }
 
@@ -106,12 +107,25 @@ public final class MarkdownReport {
         }
     }
 
-    private static void appendParameters(StringBuilder out, StatisticsParameters p) {
+    private static void appendParameters(StringBuilder out, StatisticsParameters p, Scenario scenario) {
         startSection(out, "Parameters");
         out.append("- Runs per side: ").append(p.runsPerSide()).append('\n');
         out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
         out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
                 p.resamples(), 100 * p.level(), p.seed()));
+        // Plan 1 scenarios have no players; with players the world ticks differently (decision 0002, Q10).
+        out.append("- Players: none (worlds tick in idle mode)\n");
+        out.append("- World settings: ").append(worldSettings(scenario)).append('\n');
+    }
+
+    /** "ForcedWeather=Zone1_Sunny, IsGameTimePaused=true", in name order; "none" if there are none. */
+    private static String worldSettings(Scenario scenario) {
+        if (scenario.worldSettings().isEmpty()) {
+            return "none";
+        }
+        List<String> pairs = new ArrayList<>();
+        new TreeMap<>(scenario.worldSettings()).forEach((key, value) -> pairs.add(key + "=" + value));
+        return String.join(", ", pairs);
     }
 
     // ---------- small helpers ----------

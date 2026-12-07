@@ -17,9 +17,12 @@ import java.util.Objects;
  * @param runsPerSide        runs of A and of B
  * @param relativeThreshold  smallest effect that counts as a change, for example 0.05 = 5 %
  * @param parameters         scenario-specific parameters
+ * @param worldSettings      written as-is into the reference world's {@code config.json}
+ *                           (for example {@code IsGameTimePaused}); empty for none (decision 0004)
  */
 public record Scenario(String name, String mode, String referenceWorld, long seed, int warmupSeconds,
-        int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters) {
+        int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
+        Map<String, Object> worldSettings) {
 
     public Scenario {
         Objects.requireNonNull(name, "name");
@@ -40,5 +43,9 @@ public record Scenario(String name, String mode, String referenceWorld, long see
             throw new IllegalArgumentException("relativeThreshold must be between 0 and 1, exclusive (is " + relativeThreshold + ")");
         }
         parameters = Map.copyOf(Objects.requireNonNull(parameters, "parameters"));
+        worldSettings = Map.copyOf(Objects.requireNonNull(worldSettings, "worldSettings"));
+        if (worldSettings.containsKey("Seed")) {
+            throw new IllegalArgumentException("worldSettings cannot contain 'Seed': use the 'seed' field");
+        }
     }
 }

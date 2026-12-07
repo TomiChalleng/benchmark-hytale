@@ -12,7 +12,8 @@ public final class CliArguments {
 
     public static final String USAGE = """
             usage: bench quick <scenario name or .json file> --comparison <file> [--agent <jar>]
-                   bench compare <results directory>""";
+                   bench compare <results directory>
+                   bench prepare-world <scenario name or .json file> --comparison <file> --output <folder> [--agent <jar>]""";
 
     /** Where Gradle leaves the agent JAR ({@code ./gradlew :agent:shadowJar}). */
     static final Path DEFAULT_AGENT_JAR = Path.of("agent/build/libs/benchmark-agent.jar");
@@ -34,6 +35,7 @@ public final class CliArguments {
         return switch (args[0]) {
             case "quick" -> parseQuick(rest);
             case "compare" -> parseCompare(rest);
+            case "prepare-world" -> parsePrepareWorld(rest);
             default -> throw usage("unknown command '" + args[0] + "'");
         };
     }
@@ -47,8 +49,26 @@ public final class CliArguments {
         if (!options.containsKey("--comparison")) {
             throw usage("missing --comparison");
         }
-        Path agentJar = options.containsKey("--agent") ? Path.of(options.get("--agent")) : DEFAULT_AGENT_JAR;
-        return new Command.Quick(scenarioPath(positional.get(0)), Path.of(options.get("--comparison")), agentJar);
+        return new Command.Quick(scenarioPath(positional.get(0)), Path.of(options.get("--comparison")), agentJar(options));
+    }
+
+    private static Path agentJar(Map<String, String> options) {
+        return options.containsKey("--agent") ? Path.of(options.get("--agent")) : DEFAULT_AGENT_JAR;
+    }
+
+    private static Command parsePrepareWorld(List<String> args) {
+        Map<String, String> options = new HashMap<>();
+        List<String> positional = split(args, Set.of("--comparison", "--agent", "--output"), options);
+        if (positional.size() != 1) {
+            throw usage("bench prepare-world needs exactly one scenario (got " + positional.size() + ")");
+        }
+        for (String required : List.of("--comparison", "--output")) {
+            if (!options.containsKey(required)) {
+                throw usage("missing " + required);
+            }
+        }
+        return new Command.PrepareWorld(scenarioPath(positional.get(0)), Path.of(options.get("--comparison")),
+                agentJar(options), Path.of(options.get("--output")));
     }
 
     private static Command parseCompare(List<String> args) {

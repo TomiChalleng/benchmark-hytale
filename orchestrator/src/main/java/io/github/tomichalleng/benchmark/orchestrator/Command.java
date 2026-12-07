@@ -8,7 +8,7 @@ import java.util.Objects;
  * are the only kinds of command, so a {@code switch} over them can check that
  * every kind is handled.
  */
-public sealed interface Command permits Command.Quick, Command.Compare {
+public sealed interface Command permits Command.Quick, Command.Compare, Command.PrepareWorld {
 
     /**
      * {@code bench quick}: run a quick comparison of A and B.
@@ -35,6 +35,24 @@ public sealed interface Command permits Command.Quick, Command.Compare {
 
         public Compare {
             Objects.requireNonNull(resultsDir, "resultsDir");
+        }
+    }
+
+    /**
+     * {@code bench prepare-world}: create a scenario's reference world with configuration A.
+     *
+     * @param scenario   the scenario file (its seed and world settings are used)
+     * @param comparison the comparison file; only configuration A is started
+     * @param agentJar   the agent JAR
+     * @param output     where the new world is copied; it must not exist
+     */
+    record PrepareWorld(Path scenario, Path comparison, Path agentJar, Path output) implements Command {
+
+        public PrepareWorld {
+            Objects.requireNonNull(scenario, "scenario");
+            Objects.requireNonNull(comparison, "comparison");
+            Objects.requireNonNull(agentJar, "agentJar");
+            Objects.requireNonNull(output, "output");
         }
     }
 }

@@ -6,9 +6,7 @@ import io.github.tomichalleng.benchmark.format.Scenario;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Prepares a fresh directory for one run:
@@ -49,7 +47,7 @@ public final class RunDirectory {
         Path runDir = resultsRoot.resolve(run.name());
         Files.createDirectory(runDir); // fails with FileAlreadyExistsException if it exists
 
-        copyTree(referenceWorld, runDir.resolve("universe"));
+        FileTrees.copy(referenceWorld, runDir.resolve("universe"));
 
         Path mods = Files.createDirectory(runDir.resolve("mods"));
         Files.copy(agentJar, mods.resolve(AGENT_JAR_NAME));
@@ -67,21 +65,6 @@ public final class RunDirectory {
     private static void copyInto(List<Path> files, Path folder) throws IOException {
         for (Path file : files) {
             Files.copy(file, folder.resolve(file.getFileName()));
-        }
-    }
-
-    /** Copies a whole folder, like {@code cp -r}. */
-    private static void copyTree(Path source, Path target) throws IOException {
-        // Files.walk opens the folder: try-with-resources closes it even if a copy fails.
-        try (Stream<Path> paths = Files.walk(source)) {
-            for (Path path : (Iterable<Path>) paths::iterator) {
-                Path destination = target.resolve(source.relativize(path).toString());
-                if (Files.isDirectory(path)) {
-                    Files.createDirectories(destination);
-                } else {
-                    Files.copy(path, destination, StandardCopyOption.COPY_ATTRIBUTES);
-                }
-            }
         }
     }
 }
