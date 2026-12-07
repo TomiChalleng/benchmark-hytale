@@ -1,0 +1,20 @@
+{
+  "a": {
+    "name": "vanilla",
+    "serverJar": "~/hytale-servers/0.7.7/Server/HytaleServer.jar",
+    "assets": "~/hytale-servers/0.7.7/Assets.zip",
+    "mods": [],
+    "earlyMods": [],
+    "hyinitJar": null,
+    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+  },
+  "b": {
+    "name": "vanilla-again",
+    "serverJar": "~/hytale-servers/0.7.7/Server/HytaleServer.jar",
+    "assets": "~/hytale-servers/0.7.7/Assets.zip",
+    "mods": [],
+    "earlyMods": [],
+    "hyinitJar": null,
+    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+  }
+}

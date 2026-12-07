@@ -1,0 +1,50 @@
+package io.github.tomichalleng.benchmark.agent;
+
+import com.hypixel.hytale.common.util.java.ManifestUtil;
+import com.hypixel.hytale.server.core.HytaleServer;
+import com.hypixel.hytale.server.core.event.events.BootEvent;
+import com.hypixel.hytale.server.core.plugin.JavaPlugin;
+import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
+import java.io.IOException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.logging.Level;
+
+/**
+ * The Hytale plugin. Without {@code -Dbenchmark.config} it does nothing, so it is
+ * harmless in a normal server. With it, it runs the scenario once the server has booted.
+ */
+public final class AgentPlugin extends JavaPlugin {
+
+    public AgentPlugin(JavaPluginInit init) {
+        super(init);
+    }
+
+    @Override
+    protected void setup() {
+        Optional<AgentConfig> config;
+        try {
+            config = AgentConfig.fromSystemProperty();
+        } catch (IOException e) {
+            // Without a valid configuration there is nowhere to write a result: stop the
+            // server at boot, so the orchestrator fails at once and points to server.log.
+            getLogger().at(Level.SEVERE).withCause(e).log("benchmark agent: " + e.getMessage());
+            getEventRegistry().register(BootEvent.class, event -> shutdown());
+            return;
+        }
+        if (config.isEmpty()) {
+            return; // not started by the orchestrator
+        }
+        SystemScheduler scheduler = new SystemScheduler(error -> {
+            getLogger().at(Level.SEVERE).withCause(error).log("benchmark agent: a task failed");
+            shutdown();
+        });
+        String version = Objects.requireNonNullElse(ManifestUtil.getVersion(), "unknown");
+        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), this::shutdown, scheduler, version);
+        getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
+    }
+
+    private void shutdown() {
+        HytaleServer.get().shutdownServer();
+    }
+}

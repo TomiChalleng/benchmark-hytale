@@ -1,0 +1,9 @@
+{
+  "Group": "TomiChalleng",
+  "Name": "BenchmarkAgent",
+  "Version": "0.1.0",
+  "Description": "Measures the server for benchmark-hytale. Does nothing unless started with -Dbenchmark.config.",
+  "Website": "https://github.com/TomiChalleng/benchmark-hytale",
+  "Main": "io.github.tomichalleng.benchmark.agent.AgentPlugin",
+  "ServerVersion": "*"
+}

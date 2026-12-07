@@ -39,6 +39,7 @@ With what was learned in Tasks 10 and 11 and a second look at the stable server 
 4. The first real run no longer expects zero `likely` verdicts: with 3 runs per side some are expected from noise alone (Task 13).
 5. The test laptop has a small system disk: server copies, worlds, results and the Gradle cache live on the large disk (see `STATUS.md`). The machine guide gains this and the Java requirement (a JDK 25, not only a JRE).
 6. Review focus: new tests from Task 10 added, and a sixth item for relative paths.
+7. Decision 0005 (the user's, after looking at other benchmarks): in quick mode, run directories live on tmpfs. It becomes the first piece of Task 12. The notes Tasks 13 and 14 write become 0006 and 0007.
 
 ## Global constraints
 
@@ -359,7 +360,7 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
 
 - [x] Piece (a): tests, code, passing; committed.
 - [x] Piece (b): tests, code, passing; committed.
-- [ ] Piece (c), step 1: `SystemSchedulerTest` written, seen failing, approved; implement `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, the scenario and the example comparison.
+- [x] Piece (c), step 1: `SystemSchedulerTest` written, seen failing, approved; implement `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, the scenario and the example comparison.
 - [ ] Piece (c), step 2 (the user): copy the server to its own folder (`Server/` and `Assets.zip`, for example `~/hytale-servers/0.7.7/`; on the test laptop `~/hytale-servers` is a symlink to the large disk), set `hytale.serverJar` to that copy, then `./gradlew build`. Expected: `BUILD SUCCESSFUL` with the agent included and its tests passing.
 - [ ] Piece (c), step 3: first real run (the user, on the laptop).
   1. `./gradlew :agent:shadowJar :orchestrator:installDist`.
@@ -373,6 +374,9 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
 - [ ] Piece (c), step 4: commit `feat(agent): minimal plugin and idle scenario`.
 
 ### Task 12: Focused scenario `chunks-generation`
+
+**First piece: run directories on tmpfs (decision 0005).** `QuickRunner` gains a work root (default `/dev/shm/benchmark-hytale`, tmpfs on any Linux; option `--work-dir`). Each run is prepared and executed there; afterwards `result.json`, `conditions.json`, `benchmark-agent.json` and `server.log` are copied to `results/<comparison>/<run>/` and the work copy is deleted (on failure, the whole run directory is copied for diagnosis). The orchestrator reads `/proc/self/mountinfo` to check that the work root is on tmpfs; if not, every run gets the warning `"run directory is not on tmpfs: disk timing adds noise"`. The report's parameters gain `- Run directories: tmpfs` (or the file system type). Tests: `runsHappenInTheWorkRootAndResultsAreCopied`, `aFailedRunIsCopiedWhole`, `workRootNotOnTmpfsWarns` (with a fake mountinfo file).
+
 
 **Files:**
 - Create: `agent/src/main/java/io/github/tomichalleng/benchmark/agent/chunks/{ChunkCoord,ChunkSet,ChunkRequester,GenerationDriver,HytaleChunkRequester,ChunksGenerationScenario}.java` and `scenarios/chunks-generation.json`
@@ -409,24 +413,24 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 ### Task 13: Noise test and quick-mode calibration
 
 **Files:**
-- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0005-quick-mode-calibration.md`
+- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0006-quick-mode-calibration.md`
 - Modify: `scenarios/chunks-generation.json` (calibrated values)
 
 **Context the user needs before deciding:** with 3 runs per side, the bootstrap interval only excludes zero if all 3 runs of B are above (or all below) the 3 of A. With pure noise, that happens in 2 of the 20 possible orderings: 10 % per metric. With about 10 metrics, some false "likely" verdict will almost always show up, unless the threshold absorbs it. With 4 runs per side the rate drops to 2.9 % (2 of 70); with 5, to 0.8 % (2 of 252).
 
 - [ ] **Step 1: simulation test.** For n ∈ {3, 4, 5}, coefficients of variation (CV) ∈ {1 %, 3 %, 5 %} and threshold 0.05, simulate 2,000 A/A comparisons with synthetic normal values (fixed seed). Print the table of the `IMPROVEMENT`/`REGRESSION` rate. Assertion: with n = 3 and threshold 0, the rate is 0.10 ± 0.03.
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*FalsePositiveRateTest' -i`. Expected: PASS, with the table in the output.
-- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0005 the duration, the verdicts and the observed CV of each metric.
-- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0005 the CV of each metric with and without the settings.
+- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0006 the duration, the verdicts and the observed CV of each metric.
+- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0006 the CV of each metric with and without the settings.
 - [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria: 1, the three repetitions give only `no change` or `inconclusive`; 2, about 5 minutes. If both cannot be met, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 
 ### Task 14: Minimal sensitivity check and closing the plan
 
 **Files:**
-- Create: `docs/decisions/0006-minimal-sensitivity.md`
+- Create: `docs/decisions/0007-minimal-sensitivity.md`
 - Modify: `README.md` (how to use `bench`), `STATUS.md`, `docs/review/checklist.md`
 
 - [ ] **Step 1 (the user):** create `comparisons/sensitivity.local.json`, with B equal to A plus `-XX:ActiveProcessorCount=3` in `jvmArgs`. Run `./bench quick chunks-generation --comparison comparisons/sensitivity.local.json`. Expected: `generation_total_ms` gives `likely regression` (decision 0002, Q2: generation threads depend on `availableProcessors`).
-- [ ] **Step 2:** record the result in note 0006. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
+- [ ] **Step 2:** record the result in note 0007. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
 - [ ] **Step 3:** commit `docs: close plan 1`.

@@ -1,0 +1,16 @@
+{
+  "name": "idle",
+  "mode": "quick",
+  "referenceWorld": "worlds/idle",
+  "seed": 20261207,
+  "warmupSeconds": 30,
+  "measurementSeconds": 60,
+  "runsPerSide": 3,
+  "relativeThreshold": 0.05,
+  "parameters": {},
+  "worldSettings": {
+    "IsGameTimePaused": true,
+    "ForcedWeather": "Zone1_Sunny",
+    "IsSpawningNPC": false
+  }
+}

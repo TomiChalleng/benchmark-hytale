@@ -2,6 +2,15 @@
 
 A laptop is a noisy place to measure: its CPU changes speed with temperature and power. These steps remove the biggest sources of noise. `bench` checks some of them and lists any problem under **Warnings** at the top of the report.
 
+## Once: Java
+
+`bench` and the Hytale server need **Java 25**, and Gradle needs the full JDK (with `javac`), not only a JRE. On CachyOS:
+
+```
+sudo pacman -S jdk25-openjdk
+sudo archlinux-java set java-25-openjdk
+```
+
 ## Before every comparison
 
 1. **Plug in the charger.** On battery, the CPU lowers its frequency. (`bench` warns: *on battery*.)
@@ -26,7 +35,13 @@ cp -r ~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/
 cp ~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Assets.zip ~/hytale-servers/0.7.7/
 ```
 
-(Use `find ~ -name HytaleServer.jar` if your launcher keeps the game elsewhere.) This also lets you compare two Hytale versions with each other: A in one folder, B in another.
+(Use `find ~ -name HytaleServer.jar` if your launcher keeps the game elsewhere.) Each copy takes several GB. If your home folder is on a small disk, keep the copies on a larger one and link the folder: `ln -s /path/to/large/disk/hytale-servers ~/hytale-servers` (do this before the `mkdir`). The same applies to this repository, whose `worlds/` and `results/` grow over time, and to Gradle's cache, `~/.gradle`.
+
+Then tell Gradle where the server is, so it can build the agent, with this line in `~/.gradle/gradle.properties`:
+
+```
+hytale.serverJar=/home/<you>/hytale-servers/0.7.7/Server/HytaleServer.jar
+``` This also lets you compare two Hytale versions with each other: A in one folder, B in another.
 
 ## After the session
 
