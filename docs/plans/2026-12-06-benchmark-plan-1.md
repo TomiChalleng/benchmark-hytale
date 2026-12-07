@@ -419,6 +419,7 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [ ] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`, and record the total duration of the quick mode in `STATUS.md`.
   - First run (2026-12-07, `radius: 8`, `warmupRadius: 4`): 6 runs of 31-32 s, no error; generation 4.7 s (about 16 ms per chunk). Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `Tick` metrics 8-18 %.
   - **User decision (2026-12-07): quality comes first.** The radius is not chosen to make the generation last 30-45 s, but by the measured noise: compare the coefficient of variation of each metric at `radius` 8, 24 and, if it still drops clearly, 32 (with `measurementSeconds` raised to 180 for margin), and keep the radius beyond which it stops dropping. `warmupRadius` goes to 8, which still fits in the 15 s of warm-up.
+  - Outcome so far: radius 24 has the lowest noise in the `Tick` metrics; radius 32 is better for the `Chunks` metrics but fills the 4 GB heap (a full collection of about 1.1 s inside the window), so the scenario is at radius 24. The memory margin there is small (heap after a GC up to about 3.5 GB of 4 GB): the user decides between keeping it, radius 20, or a larger heap in the noise comparison. See `STATUS.md` for every run.
 - [ ] **Step 6:** commit `feat(agent): chunks-generation focused scenario`.
 
 ### Task 13: Noise test and quick-mode calibration

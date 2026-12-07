@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (Task 12, the `chunks-generation` scenario's code)
+Last updated: 2026-12-07 (Task 12: `chunks-generation` run on the laptop, `GC` metrics; one decision open)
 
 ## Done
 
@@ -19,15 +19,18 @@ Last updated: 2026-12-07 (Task 12, the `chunks-generation` scenario's code)
 - Agent built against the real server 0.7.7 on the laptop.
 - Throttling warning now uses the CPU's thermal throttle counters (present on the laptop).
 - Task 12, first piece: runs on tmpfs (`/dev/shm/benchmark-hytale`, option `--work-dir`), report lists the scenario's details.
-- Task 12, pieces (b) to (d): the `chunks-generation` scenario (chunk spiral, generation driver, warm-up and measured generation, check that the measured chunks were generated and not loaded, `HytaleChunkWorld`, `scenarios/chunks-generation.json`). Tested with fakes; not yet run on the laptop.
+- Task 12, pieces (b) to (d): the `chunks-generation` scenario (chunk spiral, generation driver, warm-up and measured generation, check that the measured chunks were generated and not loaded, `HytaleChunkWorld`, `scenarios/chunks-generation.json`). Run on the laptop at radius 8, 24 and 32 (data below).
+- Task 12, pieces (e) and (f): the `GC` group (`gc_pause_total_ms`, `gc_pauses`, `gc_full_collections`) in both scenarios, read with the standard `GarbageCollectorMXBean`s; checked against the GC log on the laptop.
+- User decision: quality comes first; the 5-minute quick-mode target is only a preference (design §4 and §7.2.1).
 - First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
 - Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Task 12, step 5 (the user, on the laptop): choose `radius` by the measured noise (user decision: quality comes first, the 5-minute target is only a preference). Radius 32 filled the 4 GB heap (a full collection of about 1.1 s inside the window in every run), so the scenario is back at radius 24 (user decision), and the agent now reports the `GC` group. Next: rebuild, `./bench quick chunks-generation --comparison comparisons/noise-gc.local.json` (radius 24, with `-Xlog:gc`) to confirm there is no full collection in the window, and the coefficient of variation of every metric, including the `GC` ones.
-- Then Task 13 (noise test and quick-mode calibration) and Task 14 (sensitivity check, close plan 1), and a whole-branch review of the commits after `af1fdc7`.
+- Task 12, closing decision (the user's): the memory margin at radius 24 with the 4 GB heap of the noise comparison. In the valid radius-24 run there was no full collection, but the heap after a GC reached about 3.5 GB of 4 GB and 91-96 % before a GC (the server's "desperate unloading" starts above 85 %), and in a run made with the `powersave` governor and throttling a full collection did happen. Options to present: (A) keep radius 24 and 4 GB (a full collection would then show in `gc_full_collections`); (B) radius 20 (1681 chunks) with 4 GB; (C) radius 24 with a larger heap (for example 6 GB) in the noise comparison. Then tick steps 5 and 6 of Task 12 in the plan.
+- Task 13 (noise test and quick-mode calibration). Inputs already known: two A/A false positives in valid quick runs (`tick_p95_ms` at radius 32, `generation_chunk_p95_ms` at radius 24), so 3 runs per side with a 5 % threshold is not enough; `tick_mean_ms`, `tick_max_ms` and `ticks_over_budget` are very noisy in `chunks-generation` (driven by a few long GC pauses): decide whether they get verdicts. Proposal waiting for the user's answer: the orchestrator could refuse to start when the governor is not `performance` (today it only warns).
+- Then Task 14 (sensitivity check, close plan 1), and a whole-branch review of the commits after `af1fdc7`.
 
 ## Pending on the user's side
 
@@ -54,3 +57,5 @@ Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G`, governor `performance
 - `bench quick chunks-generation` with `radius: 8` (289 chunks), `warmupRadius: 4`: 6 runs of 31-32 s, 3 min 11 s in total. Generation 4.7 s (about 16 ms per chunk, p50 66 ms per chunk); ticks during generation: mean 1.3 ms, max 6-7 ms, none over budget; CPU 72-79 °C. Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `tick_mean_ms` 8.3 %, `tick_p50_ms` 9.3 %, `tick_p95_ms` 8.1 %, `tick_p99_ms` 17.8 %, `tick_max_ms` 16.9 %.
 - Same with `radius: 24` (2401 chunks), `warmupRadius: 8`: 6 runs of 55-57 s, 5 min 40 s in total. Generation 29.4 s (12.2 ms per chunk, faster than at radius 8, which was partly measuring the generator's ramp-up); CPU 77-85 °C, no warnings. Coefficient of variation: `generation_chunk_p50_ms` 0.2 %, `generation_total_ms` 1.6 %, `generation_chunk_p95_ms` 5.1 %, `tick_p50_ms` 1.4 %, `tick_p95_ms` 3.1 %, `tick_p99_ms` 9.8 %, `tick_mean_ms` 9.6 %, `tick_max_ms` 50.4 % (max 120-140 ms, new), `ticks_over_budget` 2 per run (CV 44.7 %, new).
 - Same with `radius: 32` (4225 chunks), `measurementSeconds: 180`, `-Xlog:gc`: 6 runs of 79-80 s, 8 min. Generation 52.4 s; CV `generation_total_ms` 0.8 %, `generation_chunk_p95_ms` 3.4 %, but `tick_max_ms` 61 % and `tick_mean_ms` 17 %. The GC log showed why: the live heap grows during the generation (about 0.9 GB at the start, 3.3 GB 40 s later), the 4 GB heap fills and a full collection of 1.0-1.2 s follows inside the window in all 6 runs. In 2 of them it fell between ticks and `tick_max_ms` did not see it. (The JVM writes the GC log with a decimal comma under the laptop's Spanish locale.)
+- Back at `radius: 24` with the `GC` metrics and `-Xlog:gc`, but with the `powersave` governor (after a reboot), CPU 87-93 °C and throttling in 2 runs: not valid for noise (the report's warnings flagged it). One full collection in B-3, seen both in the GC log and in `gc_full_collections`.
+- Repeated with the `performance` governor (valid, no warnings, CPU 82-89 °C): 6 runs of 53 s, 5 min 25 s; generation 27.4 s; no full collection. CV: `generation_chunk_p50_ms` 0.1 %, `generation_total_ms` 0.9 %, `generation_chunk_p95_ms` 5.0 %, `gc_pause_total_ms` 1.2 %, `gc_pauses` 4.7 %, `tick_p50_ms` 1.9 %, `tick_p95_ms` 3.2 %, `tick_p99_ms` 7.8 %, `tick_mean_ms` 14.1 %, `tick_max_ms` 50 %, `ticks_over_budget` 68 %. One A/A false positive: `generation_chunk_p95_ms` "likely improvement" (-5.7 %). Heap over the whole run: up to 91-96 % before a GC, up to 3.5 GB after a GC.
