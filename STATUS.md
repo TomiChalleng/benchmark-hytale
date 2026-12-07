@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07
+Last updated: 2026-12-07 (after Task 9)
 
 ## Done
 
@@ -10,12 +10,22 @@ Last updated: 2026-12-07
 - Task 2: reading of the server code (decision 0002: no Mixin needed for plan 1).
 - Task 3: `format` module (JSON contract).
 - Project switched to English (decision 0003).
-- Tasks 4 to 7: statistics, report, run plan and server command.
+- Tasks 4 to 9: statistics, report, run plan, server command, server process, machine conditions.
 - Plan reviewed against the stable server code (decision 0002, Q10-Q14).
 
 ## Next
 
-- Task 8 (server process). Then tasks 9 and 10 (orchestrator), and 11 onwards on the user's machine.
+- Task 10: `bench quick` and `bench compare` end to end (tests not written yet).
+- Then Task 11 onwards, which need the user's machine.
+- Decision 0004 (world settings in focused scenarios) is folded into Tasks 11 and 13.
+
+## Pending on the user's side
+
+- Delete the old remote branch `plan-1` on GitHub (Spanish history); the current branch is `plan-1-english`.
+- Run `./gradlew build` on the laptop (Task 1, step 4).
+- Task 9, step 4: check the machine readings on the laptop (can be done with the first real `bench` run).
+
+## Notes for the next session
 
 ## Blocked
 
