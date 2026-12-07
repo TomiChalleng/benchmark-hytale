@@ -1,0 +1,146 @@
+package io.github.tomichalleng.benchmark.format;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * The contract between the agent (inside the server) and the orchestrator (outside).
+ * The JSON in this file is the reference for what those files look like.
+ */
+class JsonFormatTest {
+
+    // ---------- result.json: written by the agent at the end of each run ----------
+
+    private static final String RESULT_JSON = """
+            {
+              "schemaVersion": 1,
+              "scenario": "chunks-generation",
+              "hytaleVersion": "0.7.7",
+              "javaVersion": "25.0.1",
+              "measuredSeconds": 40.0,
+              "metrics": [
+                {"name": "tick_p95_ms", "group": "Tick", "unit": "ms", "direction": "LOWER_IS_BETTER", "value": 12.5},
+                {"name": "ticks_measured", "group": "Tick", "unit": "ticks", "direction": "HIGHER_IS_BETTER", "value": 1200}
+              ],
+              "error": null
+            }
+            """;
+
+    private static final RunResult RESULT = new RunResult(
+            1, "chunks-generation", "0.7.7", "25.0.1", 40.0,
+            List.of(new Metric("tick_p95_ms", "Tick", "ms", Direction.LOWER_IS_BETTER, 12.5),
+                    new Metric("ticks_measured", "Tick", "ticks", Direction.HIGHER_IS_BETTER, 1200)),
+            null);
+
+    @Test
+    void readsTheContractResult() throws Exception {
+        assertEquals(RESULT, JsonFormat.readResult(RESULT_JSON));
+    }
+
+    @Test
+    void roundTripKeepsEverything() throws Exception {
+        assertEquals(RESULT, JsonFormat.readResult(JsonFormat.write(RESULT)));
+    }
+
+    @Test
+    void differentSchemaVersionFails() {
+        String json = RESULT_JSON.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readResult(json));
+        assertTrue(e.getMessage().contains("schema version 2"), e.getMessage());
+    }
+
+    @Test
+    void missingRequiredFieldFailsNamingTheField() {
+        String json = RESULT_JSON.replace("\"scenario\": \"chunks-generation\",", "");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readResult(json));
+        assertTrue(e.getMessage().contains("scenario"), e.getMessage());
+    }
+
+    @Test
+    void unknownFieldsAreIgnored() throws Exception {
+        String json = RESULT_JSON.replace("\"error\": null", "\"error\": null, \"fieldFromAFutureVersion\": 3");
+        assertEquals(RESULT, JsonFormat.readResult(json));
+    }
+
+    @Test
+    void resultWithAnErrorIsReadAndExposed() throws Exception {
+        String json = RESULT_JSON.replace("\"error\": null", "\"error\": \"tick hook not found\"");
+        assertEquals("tick hook not found", JsonFormat.readResult(json).error());
+    }
+
+    @Test
+    void malformedJsonFailsWithOurException() {
+        assertThrows(InvalidFormatException.class, () -> JsonFormat.readResult("{ this is not json"));
+    }
+
+    // ---------- scenarios/<name>.json: written by the user and versioned ----------
+
+    private static final String SCENARIO_JSON = """
+            {
+              "name": "chunks-generation",
+              "mode": "quick",
+              "referenceWorld": "worlds/base",
+              "seed": 12345,
+              "warmupSeconds": 15,
+              "measurementSeconds": 120,
+              "runsPerSide": 3,
+              "relativeThreshold": 0.05,
+              "parameters": {"radius": 8, "inFlight": 8}
+            }
+            """;
+
+    @Test
+    void readsTheContractScenario() throws Exception {
+        Scenario expected = new Scenario("chunks-generation", "quick", "worlds/base", 12345L,
+                15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0));
+        assertEquals(expected, JsonFormat.readScenario(SCENARIO_JSON));
+    }
+
+    /** Replaces the value of a numeric or text field of the example scenario. */
+    private static String scenarioWith(String field, String jsonValue) {
+        return SCENARIO_JSON.replaceFirst("\"" + field + "\": [^,\\n]+", "\"" + field + "\": " + jsonValue);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "runsPerSide        | 2",
+        "measurementSeconds | 0",
+        "warmupSeconds      | -1",
+        "relativeThreshold  | 0",
+        "relativeThreshold  | 1",
+        "mode               | \"turbo\""
+    })
+    void invalidScenarioFailsNamingTheField(String field, String jsonValue) {
+        String json = scenarioWith(field, jsonValue);
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains(field), e.getMessage());
+    }
+
+    // ---------- conditions.json: written by the orchestrator for each run ----------
+
+    @Test
+    void conditionsWithUnavailableValuesRoundTrip() throws Exception {
+        var conditions = new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+                "performance", 3900.0, null, null, true, List.of());
+        MachineConditions read = JsonFormat.readConditions(JsonFormat.write(conditions));
+        assertEquals(conditions, read);
+        assertNull(read.maxTemperatureC());
+    }
+
+    // ---------- benchmark-agent.json: written by the orchestrator for the agent ----------
+
+    @Test
+    void runConfigRoundTrip() throws Exception {
+        var scenario = JsonFormat.readScenario(SCENARIO_JSON);
+        var config = new RunConfig(scenario, "/tmp/A-1/result.json", "measure");
+        assertEquals(config, JsonFormat.readRunConfig(JsonFormat.write(config)));
+    }
+}

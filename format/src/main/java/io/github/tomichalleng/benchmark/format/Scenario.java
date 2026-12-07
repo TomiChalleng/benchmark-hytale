@@ -1,0 +1,44 @@
+package io.github.tomichalleng.benchmark.format;
+
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Definition of a scenario ({@code scenarios/<name>.json}).
+ *
+ * <p>The constructor validates the values, so an invalid scenario cannot exist.
+ *
+ * @param name               scenario name, for example {@code chunks-generation}
+ * @param mode               {@code quick} or {@code full}
+ * @param referenceWorld     folder of the reference world that is copied for every run
+ * @param seed               seed the reference world was generated with
+ * @param warmupSeconds      warm-up seconds, which are discarded
+ * @param measurementSeconds measurement seconds (or time limit, depending on the scenario)
+ * @param runsPerSide        runs of A and of B
+ * @param relativeThreshold  smallest effect that counts as a change, for example 0.05 = 5 %
+ * @param parameters         scenario-specific parameters
+ */
+public record Scenario(String name, String mode, String referenceWorld, long seed, int warmupSeconds,
+        int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters) {
+
+    public Scenario {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(referenceWorld, "referenceWorld");
+        if (!"quick".equals(mode) && !"full".equals(mode)) {
+            throw new IllegalArgumentException("mode must be 'quick' or 'full' (is '" + mode + "')");
+        }
+        if (warmupSeconds < 0) {
+            throw new IllegalArgumentException("warmupSeconds cannot be negative (is " + warmupSeconds + ")");
+        }
+        if (measurementSeconds <= 0) {
+            throw new IllegalArgumentException("measurementSeconds must be greater than 0 (is " + measurementSeconds + ")");
+        }
+        if (runsPerSide < 3) {
+            throw new IllegalArgumentException("runsPerSide must be at least 3 (is " + runsPerSide + ")");
+        }
+        if (!(relativeThreshold > 0 && relativeThreshold < 1)) {
+            throw new IllegalArgumentException("relativeThreshold must be between 0 and 1, exclusive (is " + relativeThreshold + ")");
+        }
+        parameters = Map.copyOf(Objects.requireNonNull(parameters, "parameters"));
+    }
+}
