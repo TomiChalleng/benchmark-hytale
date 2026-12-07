@@ -161,6 +161,7 @@ Each metric declares whether "higher is better" or "lower is better".
   - **no change:** the interval is narrow and falls within the threshold;
   - **inconclusive:** the interval is too wide, and more runs are needed.
 - The minimum threshold and the number of runs are calibrated with the noise test (section 4).
+- **not judged:** a scenario can list metrics too noisy in it to get a verdict (`metricsWithoutVerdict`); the report still shows their medians, difference and interval (user decision, 2026-12-07, Task 13).
 
 ### 7.5 Report
 

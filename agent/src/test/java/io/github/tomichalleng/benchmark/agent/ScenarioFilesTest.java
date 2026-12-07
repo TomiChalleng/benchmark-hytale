@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
+import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -61,5 +65,23 @@ class ScenarioFilesTest {
         assertEquals("quick", chunks.mode());
         assertEquals("worlds/chunks-generation", chunks.referenceWorld());
         assertEquals(idle.worldSettings(), chunks.worldSettings(), "the same world settings as idle (decision 0004)");
+        // Calibrated with the noise test (Task 13, note 0007).
+        assertEquals(5, chunks.runsPerSide());
+        assertEquals(0.05, chunks.relativeThreshold());
+        assertEquals(List.of("tick_max_ms", "tick_mean_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
+    }
+
+    @Test
+    void everyMetricWithoutVerdictIsAMetricTheAgentReports() throws Exception {
+        Set<String> reported = new HashSet<>();
+        TickSummary.metrics(new long[] {1_000_000L}, 33.0).forEach(m -> reported.add(m.name()));
+        new GcSnapshot(0, 0, 0).metricsSince(new GcSnapshot(0, 0, 0)).forEach(m -> reported.add(m.name()));
+        ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
+                .map(Metric::name).forEach(reported::add);
+        for (Path file : scenarioFiles()) {
+            for (String metric : read(file).metricsWithoutVerdict()) {
+                assertTrue(reported.contains(metric), file + ": " + metric + " is not a metric the agent reports");
+            }
+        }
     }
 }

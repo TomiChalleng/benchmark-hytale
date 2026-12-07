@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -141,6 +142,8 @@ public final class QuickRunner {
         workDir = workRoot.resolve(dir.getFileName().toString());
         try {
             List<PlannedRun> plan = RunPlan.abba(scenario.runsPerSide());
+            List<PlannedRun> done = new ArrayList<>();
+            boolean checked = false;
             for (int i = 0; i < plan.size(); i++) {
                 PlannedRun run = plan.get(i);
                 Configuration configuration = comparison.side(run.side());
@@ -148,6 +151,11 @@ public final class QuickRunner {
                 Instant start = Instant.now();
                 execute(dir, run, configuration, world, agentJar, scenario, limit, noTmpfsWarning);
                 System.out.printf("  done in %d s%n", Duration.between(start, Instant.now()).toSeconds());
+                done.add(run);
+                if (!checked && done.stream().map(PlannedRun::side).distinct().count() == 2) {
+                    checkMetricsWithoutVerdict(dir, scenario, done);
+                    checked = true;
+                }
             }
         } finally {
             deleteIfPresent(workDir); // nothing stays in RAM, whatever happened
@@ -283,6 +291,27 @@ public final class QuickRunner {
     private static void deleteIfPresent(Path path) throws IOException {
         if (Files.exists(path)) {
             FileTrees.delete(path);
+        }
+    }
+
+    /**
+     * Once each side has run once: every metric the scenario lists in {@code metricsWithoutVerdict}
+     * must be reported by one of those runs, so a typo stops the comparison early.
+     */
+    private static void checkMetricsWithoutVerdict(Path dir, Scenario scenario, List<PlannedRun> done)
+            throws RunFailedException, IOException {
+        Set<String> reported = new HashSet<>();
+        for (PlannedRun run : done) {
+            readRun(dir, run).result().metrics().forEach(metric -> reported.add(metric.name()));
+        }
+        for (String name : scenario.metricsWithoutVerdict()) {
+            if (!reported.contains(name)) {
+                PlannedRun last = done.get(done.size() - 1);
+                String runs = String.join(" and ", done.stream().map(PlannedRun::name).toList());
+                throw new RunFailedException(last.name(), dir.resolve(last.name()).resolve("server.log"),
+                        "the scenario's metricsWithoutVerdict names " + name + ", which " + runs
+                                + " do not report (a typo?)");
+            }
         }
     }
 

@@ -5,7 +5,7 @@
   "seed": 20261207,
   "warmupSeconds": 15,
   "measurementSeconds": 120,
-  "runsPerSide": 3,
+  "runsPerSide": 5,
   "relativeThreshold": 0.05,
   "parameters": {
     "centerX": 200,
@@ -21,5 +21,5 @@
     "ForcedWeather": "Zone1_Sunny",
     "IsSpawningNPC": false
   },
-  "metricsWithoutVerdict": []
+  "metricsWithoutVerdict": ["tick_max_ms", "tick_mean_ms", "ticks_over_budget"]
 }

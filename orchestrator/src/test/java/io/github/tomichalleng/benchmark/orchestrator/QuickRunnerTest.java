@@ -96,7 +96,12 @@ class QuickRunnerTest {
     }
 
     private static Scenario scenario(Path world) {
-        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(), List.of());
+        return scenario(world, List.of());
+    }
+
+    private static Scenario scenario(Path world, List<String> metricsWithoutVerdict) {
+        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(),
+                metricsWithoutVerdict);
     }
 
     /** A result like the agent's: tick_p95_ms is 10 + index in A and 20 + index in B. */
@@ -152,6 +157,15 @@ class QuickRunnerTest {
         String report = Files.readString(dir.resolve("report.md"));
         assertTrue(report.contains("## Summary"), report);
         assertTrue(report.contains("tick_p95_ms"), report);
+    }
+
+    @Test
+    void aMetricWithoutVerdictIsShownAsNotJudged() throws Exception {
+        Path dir = runner(Map.of()).run(scenario(referenceWorld, List.of("tick_p95_ms")), comparison, agentJar);
+
+        String report = Files.readString(dir.resolve("report.md"));
+        assertTrue(report.contains("- **Not judged:** tick_p95_ms"), report);
+        assertTrue(report.contains("- Metrics without a verdict: tick_p95_ms"), report);
     }
 
     // ---------- runs happen on tmpfs (decision 0005) ----------
@@ -273,6 +287,20 @@ class QuickRunnerTest {
         assertTrue(e.getMessage().contains("A-1"), e.getMessage());
         assertTrue(e.getMessage().contains("result.json"), e.getMessage());
         assertEquals(List.of("A-1"), started);
+    }
+
+    @Test
+    void aMetricWithoutVerdictThatTheFirstRunsDoNotReportAbortsAfterThem() throws Exception {
+        // A typo in the scenario costs one run of each side, not a whole comparison.
+        QuickRunner runner = runner(Map.of());
+
+        var e = assertThrows(RunFailedException.class,
+                () -> runner.run(scenario(referenceWorld, List.of("tick_max_ms")), comparison, agentJar));
+
+        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("tick_max_ms"), e.getMessage());
+        assertEquals(List.of("A-1", "B-1"), started);
+        assertFalse(Files.exists(theResultsDirectory().resolve("report.md")));
     }
 
     // ---------- inputs are checked before any server starts ----------
