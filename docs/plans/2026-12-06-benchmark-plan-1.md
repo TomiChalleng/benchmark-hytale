@@ -378,7 +378,7 @@ Any exception, or an empty window, produces a result with an `error` and still s
 
 `agent/src/main/resources/manifest.json` declares `Group`, `Name`, `Version`, `Main` and `"ServerVersion": "*"` (decision 0002, Q11).
 
-The report's parameters section gains the line `- Players: none (worlds tick in idle mode)` for plan 1 scenarios (decision 0002, Q10).
+The report's parameters section gains two lines: `- Players: none (worlds tick in idle mode)` for plan 1 scenarios (decision 0002, Q10), and `- World settings: ` followed by the scenario's `worldSettings` as `key=value` pairs, or `none` (decision 0004). `MarkdownReport.generate` receives the `Scenario` for this, and `expected-report.md` is updated.
 
 **Explain:** inheritance (`extends JavaPlugin`) versus composition; the Java memory model and why the metric is read on the world thread; atomic writes with `ATOMIC_MOVE` (like `rename(2)`); `manifest.json`.
 
@@ -441,23 +441,24 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 ### Task 13: Noise test and quick-mode calibration
 
 **Files:**
-- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0004-quick-mode-calibration.md`
+- Create: `orchestrator/src/test/java/io/github/tomichalleng/benchmark/orchestrator/statistics/FalsePositiveRateTest.java` and `docs/decisions/0005-quick-mode-calibration.md`
 - Modify: `scenarios/chunks-generation.json` (calibrated values)
 
 **Context the user needs before deciding:** with 3 runs per side, the bootstrap interval only excludes zero if all 3 runs of B are above (or all below) the 3 of A. With pure noise, that happens in 2 of the 20 possible orderings: 10 % per metric. With about 10 metrics, some false "likely" verdict will almost always show up, unless the threshold absorbs it. With 4 runs per side the rate drops to 2.9 % (2 of 70); with 5, to 0.8 % (2 of 252).
 
 - [ ] **Step 1: simulation test.** For n ∈ {3, 4, 5}, coefficients of variation (CV) ∈ {1 %, 3 %, 5 %} and threshold 0.05, simulate 2,000 A/A comparisons with synthetic normal values (fixed seed). Print the table of the `IMPROVEMENT`/`REGRESSION` rate. Assertion: with n = 3 and threshold 0, the rate is 0.10 ± 0.03.
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*FalsePositiveRateTest' -i`. Expected: PASS, with the table in the output.
-- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0004 the duration, the verdicts and the observed CV of each metric.
+- [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0005 the duration, the verdicts and the observed CV of each metric.
+- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Run the noise test once with it. Record in note 0005 the CV of each metric with and without the settings.
 - [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria: 1, the three repetitions give only `no change` or `inconclusive`; 2, about 5 minutes. If both cannot be met, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 
 ### Task 14: Minimal sensitivity check and closing the plan
 
 **Files:**
-- Create: `docs/decisions/0005-minimal-sensitivity.md`
+- Create: `docs/decisions/0006-minimal-sensitivity.md`
 - Modify: `README.md` (how to use `bench`), `STATUS.md`, `docs/review/checklist.md`
 
 - [ ] **Step 1 (the user):** create `comparisons/sensitivity.local.json`, with B equal to A plus `-XX:ActiveProcessorCount=3` in `jvmArgs`. Run `./bench quick chunks-generation --comparison comparisons/sensitivity.local.json`. Expected: `generation_total_ms` gives `likely regression` (decision 0002, Q2: generation threads depend on `availableProcessors`).
-- [ ] **Step 2:** record the result in note 0005. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
+- [ ] **Step 2:** record the result in note 0006. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
 - [ ] **Step 3:** commit `docs: close plan 1`.
