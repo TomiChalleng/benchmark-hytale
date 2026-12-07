@@ -60,7 +60,7 @@ class WorldPreparerTest {
 
     private static Scenario scenario() {
         return new Scenario("idle", "quick", "worlds/idle", 1234L, 0, 60, 3, 0.05, Map.of(),
-                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"));
+                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), List.of());
     }
 
     /**

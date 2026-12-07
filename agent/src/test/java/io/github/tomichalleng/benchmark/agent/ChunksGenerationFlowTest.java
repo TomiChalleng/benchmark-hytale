@@ -83,7 +83,7 @@ class ChunksGenerationFlowTest {
 
     private void boot(String mode) {
         var scenario = new Scenario("chunks-generation", "quick", "worlds/chunks-generation", SEED, warmupSeconds,
-                measurementSeconds, 3, 0.05, parameters, Map.of());
+                measurementSeconds, 3, 0.05, parameters, Map.of(), List.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
         new AgentFlow(config, ticks, gc, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
                 .onServerBooted();

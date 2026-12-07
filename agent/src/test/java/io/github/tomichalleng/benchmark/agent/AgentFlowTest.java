@@ -62,7 +62,7 @@ class AgentFlowTest {
 
     private AgentFlow flow(String name, String mode, int warmupSeconds, int measurementSeconds, TickSource ticks,
             WorldProbe world) {
-        var scenario = new Scenario(name, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
+        var scenario = new Scenario(name, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of(), List.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
         return new AgentFlow(config, ticks, gc, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
     }

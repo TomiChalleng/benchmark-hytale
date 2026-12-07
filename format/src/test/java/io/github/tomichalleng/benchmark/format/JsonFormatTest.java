@@ -1,6 +1,7 @@
 package io.github.tomichalleng.benchmark.format;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The contract between the agent (inside the server) and the orchestrator (outside).
@@ -95,7 +97,8 @@ class JsonFormatTest {
               "runsPerSide": 3,
               "relativeThreshold": 0.05,
               "parameters": {"radius": 8, "inFlight": 8},
-              "worldSettings": {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny"}
+              "worldSettings": {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny"},
+              "metricsWithoutVerdict": ["tick_max_ms"]
             }
             """;
 
@@ -103,8 +106,33 @@ class JsonFormatTest {
     void readsTheContractScenario() throws Exception {
         Scenario expected = new Scenario("chunks-generation", "quick", "worlds/base", 12345L,
                 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0),
-                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"));
+                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), List.of("tick_max_ms"));
         assertEquals(expected, JsonFormat.readScenario(SCENARIO_JSON));
+    }
+
+    @Test
+    void metricsWithoutVerdictIsRequired() {
+        // Like every known field: an empty list says "none", a missing one is a mistake.
+        String json = SCENARIO_JSON.replace(",\n  \"metricsWithoutVerdict\": [\"tick_max_ms\"]", "");
+        assertFalse(json.contains("metricsWithoutVerdict"), json);
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+    }
+
+    @Test
+    void metricsWithoutVerdictCannotRepeatAName() {
+        String json = SCENARIO_JSON.replace("[\"tick_max_ms\"]", "[\"tick_max_ms\", \"tick_max_ms\"]");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("tick_max_ms"), e.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"\"", "\" \"", "null"})
+    void metricsWithoutVerdictCannotHaveAnEmptyName(String name) {
+        String json = SCENARIO_JSON.replace("[\"tick_max_ms\"]", "[\"tick_max_ms\", " + name + "]");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
     }
 
     @Test

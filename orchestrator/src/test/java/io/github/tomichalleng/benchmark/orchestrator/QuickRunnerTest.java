@@ -96,7 +96,7 @@ class QuickRunnerTest {
     }
 
     private static Scenario scenario(Path world) {
-        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of());
+        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(), List.of());
     }
 
     /** A result like the agent's: tick_p95_ms is 10 + index in A and 20 + index in B. */
@@ -317,7 +317,7 @@ class QuickRunnerTest {
     @Test
     void aFullModeScenarioIsRefused() {
         // Quick mode gives only "likely" verdicts; a full-mode scenario would get firm ones from 3 runs.
-        var full = new Scenario("idle", "full", referenceWorld.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of());
+        var full = new Scenario("idle", "full", referenceWorld.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(), List.of());
 
         var e = assertThrows(IllegalArgumentException.class, () -> runner(Map.of()).run(full, comparison, agentJar));
 

@@ -1,5 +1,7 @@
 package io.github.tomichalleng.benchmark.format;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -19,10 +21,12 @@ import java.util.Objects;
  * @param parameters         scenario-specific parameters
  * @param worldSettings      written as-is into the reference world's {@code config.json}
  *                           (for example {@code IsGameTimePaused}); empty for none (decision 0004)
+ * @param metricsWithoutVerdict metrics too noisy in this scenario to get a verdict: the report still
+ *                           shows their medians and interval, as "not judged"; empty for none
  */
 public record Scenario(String name, String mode, String referenceWorld, long seed, int warmupSeconds,
         int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
-        Map<String, Object> worldSettings) {
+        Map<String, Object> worldSettings, List<String> metricsWithoutVerdict) {
 
     public Scenario {
         Objects.requireNonNull(name, "name");
@@ -47,5 +51,16 @@ public record Scenario(String name, String mode, String referenceWorld, long see
         if (worldSettings.containsKey("Seed")) {
             throw new IllegalArgumentException("worldSettings cannot contain 'Seed': use the 'seed' field");
         }
+        Objects.requireNonNull(metricsWithoutVerdict, "metricsWithoutVerdict");
+        var seen = new HashSet<String>();
+        for (String metric : metricsWithoutVerdict) {
+            if (metric == null || metric.isBlank()) {
+                throw new IllegalArgumentException("metricsWithoutVerdict contains an empty name");
+            }
+            if (!seen.add(metric)) {
+                throw new IllegalArgumentException("metricsWithoutVerdict names " + metric + " twice");
+            }
+        }
+        metricsWithoutVerdict = List.copyOf(metricsWithoutVerdict);
     }
 }

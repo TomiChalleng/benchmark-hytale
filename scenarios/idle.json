@@ -12,5 +12,6 @@
     "IsGameTimePaused": true,
     "ForcedWeather": "Zone1_Sunny",
     "IsSpawningNPC": false
-  }
+  },
+  "metricsWithoutVerdict": []
 }
