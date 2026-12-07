@@ -25,7 +25,7 @@ Last updated: 2026-12-07 (after Task 10)
 - Delete the old remote branch `plan-1` on GitHub (Spanish history); the current branch is `plan-1-english`.
 - Run `./gradlew build` on the laptop (Task 1, step 4).
 - Task 9, step 4: check the machine readings on the laptop (can be done with the first real `bench` run).
-- Task 10, step 4: `./gradlew :orchestrator:installDist`, start a run, press Ctrl+C and check that no server is left (`pgrep -f HytaleServer` returns nothing). Already simulated with a fake server JAR.
+- Task 10, step 4 (Ctrl+C leaves no server behind): done together with the first real run in Task 11, since there is nothing to launch before the agent exists. Already simulated with a fake server JAR.
 
 ## Notes for the next session
 
