@@ -17,7 +17,17 @@ This plan covers steps 2 to 5 of the build order (§10 of the design) and adds a
 **Change to the proposed order (decision 0001):** the first focused scenario is `chunks-generation`, not one with fake players. Generating a fixed set of chunks needs no fake players (risk 1), so we reach the noise test sooner and with fewer unknowns. The feasibility of fake players was studied in Task 2; they are built in plan 2.
 
 - **Plan 2** (written when this one is finished): fake players; the focused scenarios `chunks-loading`, `ai`, `entities` and `network`; memory metrics with JFR; per-subsystem times; combined scenarios and full mode; full sensitivity test (criterion 3).
+  Inputs already found in the server code (decision 0002): per-system timings in `Store.getSystemMetrics()` (Q7); fake players through a custom `PacketHandler`, which also gives the bytes per packet type for `network` (Q6); `KeepLoadedRegion` and `PregenerateRegion` world settings for `chunks-loading` (Q12); with fake players the world stops ticking in idle mode (Q10).
 - **Plan 3:** world snapshot (§7.7).
+
+## Plan review against the server code (2026-12-07)
+
+After tasks 1 to 7, the remaining tasks were checked against the stable server code (decision 0002, Q10-Q14). Changes:
+
+1. **Task 9:** the machine guide asks to copy each server version to its own folder outside the launcher (Q13), and `comparisons/example.json` points there.
+2. **Task 11:** the agent's `manifest.json` declares `"ServerVersion": "*"` (Q11). `Scenario` gains a `worldSettings` field, which `bench prepare-world` writes into the reference world's `config.json` together with the seed, to silence sources of noise such as weather or the day cycle (Q12). [proposal]
+3. **Task 11:** plan 1 scenarios have no players, so the world ticks in idle mode (Q10). This does not change how ticks are measured, but it is recorded in the report's parameters so that runs with and without players are never compared.
+4. **Task 12:** the chunk centers move from chunk 2000 to about chunk 200 (6,400 blocks), close enough to be ordinary terrain; the first real run confirms what is there.
 
 ## Global constraints
 
@@ -282,7 +292,7 @@ Warnings [proposal, with this exact text]:
 - `"governor '<g>' (use 'performance')"`;
 - `"mean frequency below base for at least 10 s (possible throttling)"`, raised when 10 consecutive samples average below the base.
 
-`docs/machine-guide.md` explains: plug in the charger; run `sudo cpupower frequency-set -g performance` (package `cpupower` on CachyOS); close heavy programs; do not use the PC during the test.
+`docs/machine-guide.md` explains: plug in the charger; run `sudo cpupower frequency-set -g performance` (package `cpupower` on CachyOS); close heavy programs; do not use the PC during the test; and copy each server version (`Server/` and `Assets.zip`) to its own folder, for example `~/hytale-servers/0.7.7/`, so the launcher cannot update it in the middle of a comparison (decision 0002, Q13). The task also updates `comparisons/example.json` to use that folder.
 
 **Explain:** `Optional` versus `null` or C sentinel values; injecting paths to make code testable; `ScheduledExecutorService` versus pthreads; why the sample list must be thread-safe.
 
@@ -337,7 +347,7 @@ At the end: compare and write `report.md`. The results directory is `results/<yy
 
 **Files:**
 - Create: `agent/src/main/java/io/github/tomichalleng/benchmark/agent/{TickSamples,TickWindow,TickSummary,TickSource,HytaleTickSource,TickSourceUnavailableException,ResultWriter,AgentConfig,Scheduler,AgentFlow,AgentPlugin}.java`, `agent/src/main/resources/manifest.json`, `scenarios/idle.json` and `comparisons/noise.example.json`
-- Modify: the orchestrator, adding `WorldPreparer.java` for `bench prepare-world`
+- Modify: the orchestrator, adding `WorldPreparer.java` for `bench prepare-world`; `format`'s `Scenario`, adding the field `Map<String, Object> worldSettings` (written as-is into the world's `config.json`), and `JsonFormatTest`
 - Test: `agent/src/test/java/io/github/tomichalleng/benchmark/agent/{TickWindowTest,TickSummaryTest,ResultWriterTest,AgentConfigTest,AgentFlowTest}.java`
 
 **Interfaces:**
@@ -364,7 +374,11 @@ public final class AgentFlow { AgentFlow(AgentConfig c, TickSource t, Runnable s
 
 Any exception, or an empty window, produces a result with an `error` and still shuts the server down. In `prepare` mode, the agent shuts the server down as soon as it boots.
 
-`bench prepare-world` writes `Seed` (from the scenario) into `universe/worlds/default/config.json`, boots configuration A in `prepare` mode, and copies `universe/` to the output (for example, `worlds/base`).
+`bench prepare-world` writes `Seed` and every entry of `worldSettings` (from the scenario) into `universe/worlds/default/config.json` (decision 0002, Q12), boots configuration A in `prepare` mode, and copies `universe/` to the output (for example, `worlds/idle`). Each scenario has its own reference world, so each one can have its own settings. Initial `worldSettings` for both plan 1 scenarios [proposal]: `{"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny", "IsSpawningNPC": false}` (`Zone1_Sunny` exists in the stable assets, `HytaleAssets/Server/Weathers/Zone1/`; if the server rejects a partial `config.json`, the fallback is to let it create the world first, then edit `config.json` and boot again).
+
+`agent/src/main/resources/manifest.json` declares `Group`, `Name`, `Version`, `Main` and `"ServerVersion": "*"` (decision 0002, Q11).
+
+The report's parameters section gains the line `- Players: none (worlds tick in idle mode)` for plan 1 scenarios (decision 0002, Q10).
 
 **Explain:** inheritance (`extends JavaPlugin`) versus composition; the Java memory model and why the metric is read on the world thread; atomic writes with `ATOMIC_MOVE` (like `rename(2)`); `manifest.json`.
 
@@ -373,6 +387,8 @@ Any exception, or an empty window, produces a result with an `error` and still s
   - `TickWindowTest`: only samples inside the window are selected; the window edges are inclusive.
   - `ResultWriterTest`: the file exists and no `.tmp` is left behind.
   - `AgentConfigTest`: without the property → `Optional.empty()`.
+  - `JsonFormatTest`: `readsTheContractScenario` updated with `worldSettings` (a boolean and a string).
+  - `WorldPreparerTest` (orchestrator): `writesSeedAndWorldSettingsIntoTheWorldConfig`.
   - `AgentFlowTest`, with a fake tick source and scheduler: `normalFlowWritesAndShutsDown`; `unavailableTickSourceProducesAResultWithAnError` (the result has an `error` and `shutdown` was called); `measurementLongerThan290SecondsProducesAnError`.
 - [ ] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
 - [ ] **Step 3:** implement the pure classes first, then `AgentPlugin` and `HytaleTickSource`.
@@ -380,7 +396,7 @@ Any exception, or an empty window, produces a result with an `error` and still s
 - [ ] **Step 5: first real run (the user, on the laptop).**
   1. `./gradlew :agent:shadowJar :orchestrator:installDist`.
   2. Copy `comparisons/noise.example.json` to `comparisons/noise.local.json` with A = B = the server without mods.
-  3. `./bench prepare-world idle --comparison comparisons/noise.local.json --output worlds/base`.
+  3. `./bench prepare-world idle --comparison comparisons/noise.local.json --output worlds/idle`. Check in `server.log` that the server accepted the seed and the world settings (decision 0002, Q12).
   4. `./bench quick idle --comparison comparisons/noise.local.json`.
 
   Expected: 6 complete runs; in the report, the `Tick` metrics give `no change` or `inconclusive`. Record the startup time and the duration of each run in `STATUS.md`.
@@ -411,7 +427,7 @@ If the number of chunks generated is not exactly `(2r+1)²`, the result has an `
 
 Warm-up: the warm-up set (another center) is generated, then the agent waits until at least `warmupSeconds` have passed since the start. `measurementSeconds` is a time limit: if exceeded, the result has an `error`.
 
-Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFlight`, `warmupCenterX`, `warmupCenterZ` and `warmupRadius`. The centers are far from spawn (for example, chunk 2000) so those chunks do not exist in the reference world. Initial values: `mode: quick`, `warmupSeconds: 15`, `measurementSeconds: 120`, `runsPerSide: 3`, `relativeThreshold: 0.05`, `radius: 8`, `inFlight: 8`.
+Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFlight`, `warmupCenterX`, `warmupCenterZ` and `warmupRadius`. The centers are away from spawn (about chunk 200, that is 6,400 blocks, since a chunk is 32 blocks) so those chunks do not exist in the reference world, yet close enough to be ordinary terrain. The first real run checks what is there (decision 0002, Q12-Q14). Initial values: `mode: quick`, `warmupSeconds: 15`, `measurementSeconds: 120`, `runsPerSide: 3`, `relativeThreshold: 0.05`, `radius: 8`, `inFlight: 8`.
 
 **Explain:** `CompletableFuture` (versus `std::future`/`std::promise`); `Semaphore` to cap requests in flight; `System.nanoTime` versus `currentTimeMillis`.
 

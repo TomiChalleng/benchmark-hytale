@@ -81,3 +81,34 @@ Mixin stays available for the day we need something the server does not expose.
 2. **Task 7:** the server command adds `--disable-file-watcher`.
 3. **Task 12:** `HytaleChunkRequester` uses `getChunkReferenceAsync(ChunkUtil.indexChunk(x, z))`.
 4. **Plan 2:** the per-subsystem breakdown uses `Store.getSystemMetrics()`, and fake players a custom `PacketHandler`.
+
+## Additional findings (plan review, 2026-12-07, stable branch)
+
+### Q10. Worlds without players tick in "idle" mode
+
+- `World.isIdle()` returns true when the world has no players. `TickingThread` then **sleeps** between ticks instead of spin-waiting until the next tick starts.
+- The tick duration is still measured the same way (just before to just after `tick(dt)`), so plan 1 measurements are valid.
+- Two consequences: in plan 1 scenarios (no players) the CPU load between ticks is lower, so the CPU may lower its clock more often (the "performance" governor matters even more); and when plan 2 adds fake players, the world switches to spin-waiting. Scenarios with and without players must never be compared with each other.
+
+### Q11. Plugin manifest
+
+- `PluginManifest` (`Common/.../common/plugin/PluginManifest.java`) reads `Group`, `Name`, `Version`, `Main`, `ServerVersion`, `Description`, `Authors`, `Dependencies`, `OptionalDependencies`, `LoadBefore`, `DisabledByDefault`, `IncludesAssetPack`, `SubPlugins` and `Website`.
+- Without `ServerVersion`, the server logs a warning saying it "will be a hard error in the future". The built-in plugins use `"ServerVersion": "*"`; the agent does the same.
+
+### Q12. World configuration and noise
+
+- The default world is called `default` (`World.DEFAULT`), so its configuration is `universe/worlds/default/config.json` (`WorldConfigProvider`; the server also accepts an older `config.bson`).
+- `WorldConfig` has settings that can remove sources of noise in focused scenarios, among them `IsGameTimePaused`, `ForcedWeather`, `IsSpawningNPC`, `IsAllNPCFrozen`, `IsSavingChunks`, `SaveNewChunks`, `IsUnloadingChunks`, `PregenerateRegion` and `KeepLoadedRegion`.
+- Not yet confirmed: whether the server accepts a `config.json` that only contains some of these fields when it creates a new world. This is checked in the first real run.
+
+### Q13. Launcher install folder
+
+- `InstallDirGuard` (`CoreServer/.../startup/InstallDirGuard.java`) stops the server when its **working directory** is inside the launcher's install folder. Our run directories are elsewhere, so this does not affect us.
+- But the launcher can update the files in its install folder at any moment. For reproducible comparisons, each server version is copied to its own folder (for example `~/hytale-servers/0.7.7/`), and comparison files point there. This also makes it possible to compare two server versions (A = 0.7.7, B = a pre-release).
+
+### Q14. Other details
+
+- `--universe`, `--mods` and `--early-plugins` must point to existing folders (`Options.PathConverter`). `RunDirectory` creates them before the server starts.
+- `--auth-mode offline` exists in stable (`OFFLINE`, and also `INSECURE`).
+- The server installs a JVM shutdown hook (`HytaleServer`), so a normal termination signal lets it save and stop cleanly.
+- A chunk is 32 × 32 blocks (`ChunkUtil.SIZE`).
