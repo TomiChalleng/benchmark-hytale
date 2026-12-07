@@ -143,4 +143,24 @@ class JsonFormatTest {
         var config = new RunConfig(scenario, "/tmp/A-1/result.json", "measure");
         assertEquals(config, JsonFormat.readRunConfig(JsonFormat.write(config)));
     }
+
+    // ---------- comparisons/<name>.json: written by the user, describes A and B ----------
+
+    @Test
+    void readsTheContractComparison() throws Exception {
+        String json = """
+                {
+                  "a": {"name": "vanilla", "serverJar": "~/hytale/HytaleServer.jar", "assets": "~/hytale/Assets.zip",
+                        "mods": [], "earlyMods": [], "hyinitJar": null, "jvmArgs": ["-Xmx4G"]},
+                  "b": {"name": "patched", "serverJar": "~/hytale/HytaleServer.jar", "assets": "~/hytale/Assets.zip",
+                        "mods": ["mods/MyMod.jar"], "earlyMods": [], "hyinitJar": null, "jvmArgs": ["-Xmx4G"]}
+                }
+                """;
+        var expected = new ComparisonSpec(
+                new ConfigurationSpec("vanilla", "~/hytale/HytaleServer.jar", "~/hytale/Assets.zip",
+                        List.of(), List.of(), null, List.of("-Xmx4G")),
+                new ConfigurationSpec("patched", "~/hytale/HytaleServer.jar", "~/hytale/Assets.zip",
+                        List.of("mods/MyMod.jar"), List.of(), null, List.of("-Xmx4G")));
+        assertEquals(expected, JsonFormat.readComparison(json));
+    }
 }

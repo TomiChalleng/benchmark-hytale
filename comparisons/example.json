@@ -1,0 +1,20 @@
+{
+  "a": {
+    "name": "vanilla",
+    "serverJar": "~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Server/HytaleServer.jar",
+    "assets": "~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Assets.zip",
+    "mods": [],
+    "earlyMods": [],
+    "hyinitJar": null,
+    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+  },
+  "b": {
+    "name": "with-my-mod",
+    "serverJar": "~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Server/HytaleServer.jar",
+    "assets": "~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Assets.zip",
+    "mods": ["path/to/MyMod.jar"],
+    "earlyMods": [],
+    "hyinitJar": null,
+    "jvmArgs": ["-Xms4G", "-Xmx4G"]
+  }
+}

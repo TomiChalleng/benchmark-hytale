@@ -58,6 +58,10 @@ public final class JsonFormat {
         return fromJson(json, RunConfig.class, "run config");
     }
 
+    public static ComparisonSpec readComparison(String json) throws InvalidFormatException {
+        return fromJson(json, ComparisonSpec.class, "comparison");
+    }
+
     private static String toJson(Object value) {
         try {
             return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(value);
