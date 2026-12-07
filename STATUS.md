@@ -26,7 +26,7 @@ Last updated: 2026-12-07 (Task 12, the `chunks-generation` scenario's code)
 
 ## Next
 
-- Task 12, step 5 (the user, on the laptop): choose `radius` by the measured noise (user decision: quality comes first, the 5-minute target is only a preference). Next: `./bench quick chunks-generation` with `radius: 24` and `warmupRadius: 8`, then the coefficient of variation of each metric compared with `radius: 8`; maybe `radius: 32` after that.
+- Task 12, step 5 (the user, on the laptop): choose `radius` by the measured noise (user decision: quality comes first, the 5-minute target is only a preference). Radius 24 lowered the noise of most metrics clearly (see below), so next: `radius: 32` with `measurementSeconds: 180`, run with `-Xlog:gc` on both sides (a local copy of the noise comparison) to see whether the ticks over 100 ms that appeared at radius 24 are GC pauses.
 - Then Task 13 (noise test and quick-mode calibration) and Task 14 (sensitivity check, close plan 1), and a whole-branch review of the commits after `af1fdc7`.
 
 ## Pending on the user's side
@@ -52,3 +52,4 @@ Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G`, governor `performance
 - CPU 68-69 °C during the runs; mean frequency of all 12 logical CPUs 2389-2812 MHz (base 2700).
 - `bench prepare-world chunks-generation`: 12 s.
 - `bench quick chunks-generation` with `radius: 8` (289 chunks), `warmupRadius: 4`: 6 runs of 31-32 s, 3 min 11 s in total. Generation 4.7 s (about 16 ms per chunk, p50 66 ms per chunk); ticks during generation: mean 1.3 ms, max 6-7 ms, none over budget; CPU 72-79 °C. Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `tick_mean_ms` 8.3 %, `tick_p50_ms` 9.3 %, `tick_p95_ms` 8.1 %, `tick_p99_ms` 17.8 %, `tick_max_ms` 16.9 %.
+- Same with `radius: 24` (2401 chunks), `warmupRadius: 8`: 6 runs of 55-57 s, 5 min 40 s in total. Generation 29.4 s (12.2 ms per chunk, faster than at radius 8, which was partly measuring the generator's ramp-up); CPU 77-85 °C, no warnings. Coefficient of variation: `generation_chunk_p50_ms` 0.2 %, `generation_total_ms` 1.6 %, `generation_chunk_p95_ms` 5.1 %, `tick_p50_ms` 1.4 %, `tick_p95_ms` 3.1 %, `tick_p99_ms` 9.8 %, `tick_mean_ms` 9.6 %, `tick_max_ms` 50.4 % (max 120-140 ms, new), `ticks_over_budget` 2 per run (CV 44.7 %, new).
