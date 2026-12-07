@@ -41,7 +41,7 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 - Percentiles: nearest-rank method (`sorted[ceil(p·n/100) − 1]`), the same in the agent and in the orchestrator.
 - Root package `io.github.tomichalleng.benchmark`. Command `bench`. Everything in the repository in English (decision 0003).
 - Numbers in the report use `Locale.ROOT`, so they do not depend on the system language.
-- Way of working (§9): in each task, the tests are shown to the user before writing the code, and the user's approval is awaited. When the task is finished, explain what the piece does and the concepts in its **Explain** line, compared with C/C++ when it helps. Each task can be reviewed in 10-15 minutes. `STATUS.md` is updated at the end of the session.
+- Way of working (§9): in each task, the tests are shown to the user before writing the code, and the user's approval is awaited. No explanations unless the user asks (user decision, 2026-12-07). Each task can be reviewed in 10-15 minutes. `STATUS.md` is updated at the end of the session.
 - Nothing is measured silently. If a run fails, the comparison aborts with a message naming the run and the path of its `server.log`.
 
 ## Review focus
@@ -62,8 +62,6 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 - Produces: modules `:format`, `:orchestrator` (depends on `:format`; `application` plugin with `applicationName = "bench"`, main class `io.github.tomichalleng.benchmark.orchestrator.Main`) and `:agent` (depends on `:format`; `compileOnly(files(hytale.serverJar))`; Shadow relocates Jackson to `io.github.tomichalleng.benchmark.agent.libs.jackson`; the final JAR is `benchmark-agent.jar`).
 - `settings.gradle.kts` includes `:agent` only if the `hytale.serverJar` property exists. Otherwise it prints `WARNING: agent skipped: hytale.serverJar is not set in ~/.gradle/gradle.properties`.
 - The `./bench` script runs `orchestrator/build/install/bench/bin/bench "$@"`.
-
-**Explain:** Gradle as "make + package manager"; multi-module builds; toolchains; `compileOnly` versus `implementation` (like compiling against headers without linking the library); why Shadow relocates Jackson (two copies of a library in the same process).
 
 - [x] **Step 1:** wrapper and version catalog.
 - [x] **Step 2:** `STATUS.md`, checklist and note 0001.
@@ -108,8 +106,6 @@ public final class JsonFormat {
 ```
 Rules: unknown fields are ignored; every known field must be present (optional ones as `null`); `schemaVersion != 1` fails; validation lives in the records' compact constructors, so an invalid object cannot exist (`runsPerSide ≥ 3`, `measurementSeconds > 0`, `warmupSeconds ≥ 0`, `0 < relativeThreshold < 1`, `mode` in its allowed set). Error messages name the field.
 
-**Explain:** `record`; compact constructors; `enum`; checked exceptions versus C error codes; `List.copyOf` as a defensive copy; arrays are references (like pointers).
-
 - [x] Tests (24) written, seen failing, implemented, passing; committed.
 
 ### Task 4: Bootstrap of the difference of medians
@@ -123,8 +119,6 @@ Rules: unknown fields are ignored; every known field must be present (optional o
 - Produces: `record Interval(double estimate, double lower, double upper)` and `final class Bootstrap { Bootstrap(int resamples, double level, long seed); Interval differenceOfMedians(double[] a, double[] b); }`.
 
 Algorithm: `estimate = median(b) − median(a)`. Each resample draws, with replacement, `a.length` values from `a` and `b.length` from `b` (with a `SplittableRandom(seed)`), and records the difference of medians. `lower` and `upper` are the nearest-rank percentiles `100·(1−level)/2` and `100·(1+level)/2` of those differences.
-
-**Explain:** utility classes with `static` methods versus C free functions; `java.util.random` and the fixed seed; why, with 3 runs, the interval only excludes zero when the samples are fully separated.
 
 - [ ] **Step 1: failing tests** (10,000 resamples, level 0.95, seed 42): `separatedSamplesGiveAnIntervalThatExcludesZero` (a = {10,11,12}, b = {20,21,22} → `(10, 8, 12)`); `overlappingSamplesGiveAnIntervalThatIncludesZero`; `identicalSamplesGiveZero`; `theSameSeedGivesTheSameResult`; `sidesOfDifferentSizesWork`.
 - [ ] **Step 2:** run `./gradlew :orchestrator:test --tests '*BootstrapTest'`. Expected: FAIL.
@@ -161,8 +155,6 @@ public final class Comparer { Comparer(Bootstrap b, double relativeThreshold, bo
 
 `Comparer` throws `IllegalArgumentException` if scenarios are mixed, if a run has an `error`, or if a metric changes direction between sides.
 
-**Explain:** `enum` with fields (more powerful than in C); `Map` and grouping with loops versus `Collectors.groupingBy`; when to use `null` and when `Optional`.
-
 - [ ] **Step 1: failing tests.**
   - `JudgeTest` (u = 0.05, `LOWER_IS_BETTER`, medianA = 100): `(−10,−12,−8)` → `IMPROVEMENT` (quick: `LIKELY_IMPROVEMENT`); `(10,8,12)` → `REGRESSION`; `(10,8,12)` with `HIGHER_IS_BETTER` → `IMPROVEMENT`; `(−1,−3,2)` → `NO_CHANGE`; `(−3,−4,−2)` → `NO_CHANGE`; `(−6,−7,−1)` → `IMPROVEMENT`; `(−8,−20,4)` → `INCONCLUSIVE`; `zeroMedianInAUsesTheAbsoluteDifference`: `(0,0,0)` → `NO_CHANGE`, `(2,1,3)` → `REGRESSION`, `(1,−1,3)` → `INCONCLUSIVE`.
   - `ComparerTest`: `computesMediansPerSide` (3 A + 3 B with `tick_p95_ms`); `metricOnOnlyOneSideIsNotCompared` (`x` only in B → `MISSING_IN_A`, `interval == null`); `mixedScenariosFail`; `runWithAnErrorFails`; `differentDirectionFails`; `outputSortedByGroupAndName`.
@@ -188,8 +180,6 @@ Fixed structure:
 4. One `## <group>` per group, with the table `| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |`. The difference is written as `−4.20 (−3.1 %)` and the interval as `[−5.10, −3.00]`, with 2 decimals.
 5. `## Machine conditions`: `| Run | Hytale | Java | CPU | Governor | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |`; unavailable values are written `—`.
 6. `## Parameters`.
-
-**Explain:** `StringBuilder`; `String.format` with `Locale.ROOT` (the decimal-comma trap with `es_ES`); text blocks `"""`; what a "golden" test is.
 
 - [ ] **Step 1: failing tests:** `reportMatchesTheExpectedOne` (a fixed case with 3 metrics and 6 runs, compared with `expected-report.md`); `summaryListsEachVerdict`; `warningsAppearAtTheTop`; `unavailableValueIsShownAsADash`.
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*MarkdownReportTest'`. Expected: FAIL.
@@ -223,8 +213,6 @@ public final class ServerCommand { static List<String> build(Configuration c, Pa
 
 **Command:** `[<java of the current JVM>, ...jvmArgs, -Dbenchmark.config=<dir>/benchmark-agent.json, -jar, <hyinitJar or serverJar>, --assets, <assets>, --auth-mode, offline, --bind, 127.0.0.1:<port>, --universe, <dir>/universe, --disable-file-watcher]`, plus `--accept-early-plugins` if there are early mods. The working directory is `dir` (decision 0002, Q9). Hyinit requires `HytaleServer.jar` in the same folder; `Comparison.read` checks it.
 
-**Explain:** `Path` and `Files` from `java.nio` (versus `FILE*`); `try-with-resources` (the RAII equivalent); closing the `Files.walk` stream; `@TempDir`.
-
 - [ ] **Step 1: failing tests:** `abbaOfThree` → A-1, B-1, B-2, A-2, A-3, B-3; `abbaOfFour` → A-1, B-1, B-2, A-2, A-3, B-3, B-4, A-4; `commandWithoutHyinit` (exact list equality); `commandWithHyinitAndEarlyMods`; `prepareCopiesWorldAndModsWithoutTouchingTheOriginal`; `prepareOnAnExistingDirectoryFails`; `missingJarFailsNamingThePath`; `hyinitWithoutServerNextToItFails`.
 - [ ] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
 - [ ] **Step 3:** implement.
@@ -251,8 +239,6 @@ Behavior: polls every 500 ms.
 - When `result.json` appears, it waits up to 30 s for the process to exit, then calls `close()`.
 
 `FakeServer.main` behaves according to `args[0]`: `write <json>` (atomic write in the working directory, exit 0), `fail` (exit 3), `hang`, and `child-hang` (starts a sleeping child and hangs too).
-
-**Explain:** `ProcessBuilder` (versus `fork`/`exec`); redirecting output to a file; `ProcessHandle.descendants()`; `Duration` and `Instant`; why polling instead of `WatchService`.
 
 - [ ] **Step 1: failing tests:** `normalResult`; `missingResultAbortsWithTheLogPath` (the message contains `server.log` and `code 3`); `timeoutKillsTheProcess` (with a 2 s limit, the process is no longer alive); `closeKillsTheProcessAndItsChildren` (with `child-hang`, no descendant is alive).
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*ServerProcessTest'`. Expected: FAIL.
@@ -294,8 +280,6 @@ Warnings [proposal, with this exact text]:
 
 `docs/machine-guide.md` explains: plug in the charger; run `sudo cpupower frequency-set -g performance` (package `cpupower` on CachyOS); close heavy programs; do not use the PC during the test; and copy each server version (`Server/` and `Assets.zip`) to its own folder, for example `~/hytale-servers/0.7.7/`, so the launcher cannot update it in the middle of a comparison (decision 0002, Q13). The task also updates `comparisons/example.json` to use that folder.
 
-**Explain:** `Optional` versus `null` or C sentinel values; injecting paths to make code testable; `ScheduledExecutorService` versus pthreads; why the sample list must be thread-safe.
-
 - [ ] **Step 1: failing tests** (fake `/sys` and `/proc` trees in `@TempDir`): `readsModelAndGovernor`; `meanFrequencyInMhz` (2,000,000 and 3,000,000 kHz → 2500.0); `missingFilesDoNotFail`; `onBatteryWarns`; `powersaveGovernorWarns`; `sustainedThrottlingWarns` (12 samples below base → warning; 9 → none).
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*machine*'`. Expected: FAIL.
 - [ ] **Step 3:** implement.
@@ -332,8 +316,6 @@ For each run of the ABBA plan:
 At the end: compare and write `report.md`. The results directory is `results/<yyyy-MM-dd_HHmmss>-<scenario>/`. If a run fails, it aborts with no report, shows the message and does not run the remaining runs.
 
 `Main` registers a shutdown hook that closes the active `ServerProcess`. Each run's limit is `warmupSeconds + measurementSeconds + 120 s`.
-
-**Explain:** sealed interfaces and `switch` with patterns (versus `std::variant`); functional interfaces and lambdas (versus function pointers); shutdown hooks (versus `atexit` and signals).
 
 - [ ] **Step 1: failing tests.**
   - `CliArgumentsTest`: `parsesQuick`, `missingComparisonShowsUsage`, `nameIsResolvedInScenarios`.
@@ -379,8 +361,6 @@ Any exception, or an empty window, produces a result with an `error` and still s
 `agent/src/main/resources/manifest.json` declares `Group`, `Name`, `Version`, `Main` and `"ServerVersion": "*"` (decision 0002, Q11).
 
 The report's parameters section gains two lines: `- Players: none (worlds tick in idle mode)` for plan 1 scenarios (decision 0002, Q10), and `- World settings: ` followed by the scenario's `worldSettings` as `key=value` pairs, or `none` (decision 0004). `MarkdownReport.generate` receives the `Scenario` for this, and `expected-report.md` is updated.
-
-**Explain:** inheritance (`extends JavaPlugin`) versus composition; the Java memory model and why the metric is read on the world thread; atomic writes with `ATOMIC_MOVE` (like `rename(2)`); `manifest.json`.
 
 - [ ] **Step 1: failing tests.**
   - `TickSummaryTest`: with 100 ticks of 1..100 ms and a budget of 33 → mean 50.5, p50 50, p95 95, p99 99, max 100, over budget 67, measured 100.
@@ -428,8 +408,6 @@ If the number of chunks generated is not exactly `(2r+1)²`, the result has an `
 Warm-up: the warm-up set (another center) is generated, then the agent waits until at least `warmupSeconds` have passed since the start. `measurementSeconds` is a time limit: if exceeded, the result has an `error`.
 
 Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFlight`, `warmupCenterX`, `warmupCenterZ` and `warmupRadius`. The centers are away from spawn (about chunk 200, that is 6,400 blocks, since a chunk is 32 blocks) so those chunks do not exist in the reference world, yet close enough to be ordinary terrain. The first real run checks what is there (decision 0002, Q12-Q14). Initial values: `mode: quick`, `warmupSeconds: 15`, `measurementSeconds: 120`, `runsPerSide: 3`, `relativeThreshold: 0.05`, `radius: 8`, `inFlight: 8`.
-
-**Explain:** `CompletableFuture` (versus `std::future`/`std::promise`); `Semaphore` to cap requests in flight; `System.nanoTime` versus `currentTimeMillis`.
 
 - [ ] **Step 1: failing tests:** `spiralOfRadiusOne` (9 distinct coordinates, the first `(cx, cz)`, covering the square); `spiralIsDeterministic`; `driverRespectsInFlight` (with futures completed by hand, the maximum at once is ≤ `inFlight`); `driverFailsIfAChunkFails` (the message contains the coordinate).
 - [ ] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.

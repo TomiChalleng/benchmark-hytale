@@ -193,7 +193,7 @@ Decided by the user, who acts as architect and reviewer:
 
 - **Small pieces:** each delivery can be reviewed in 10-15 minutes.
 - **Tests first:** before each piece, the tests that define its behavior are shown.
-- **Explanation with each piece:** what it does, which Java concepts it uses (compared with C/C++ when it helps) and why it was written that way.
+- **Explanations only on request** (changed by the user on 2026-12-07): each delivery comes with a one-line summary.
 - **A growing review checklist**, kept in the repository.
 - **Important decisions are made by the user**, from options presented with their pros and cons.
 - **The user runs and verifies on their machine.**
