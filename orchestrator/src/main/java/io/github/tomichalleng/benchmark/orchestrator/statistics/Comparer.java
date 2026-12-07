@@ -1,0 +1,126 @@
+package io.github.tomichalleng.benchmark.orchestrator.statistics;
+
+import io.github.tomichalleng.benchmark.format.Metric;
+import io.github.tomichalleng.benchmark.format.Percentiles;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Compares the runs of A with the runs of B, metric by metric.
+ *
+ * <p>It refuses (with {@link IllegalArgumentException}) anything that would make
+ * the comparison quietly weaker or wrong: mixed scenarios, a failed run, a
+ * different number of runs per side, or a metric missing from only some runs.
+ */
+public final class Comparer {
+
+    private final Bootstrap bootstrap;
+    private final double relativeThreshold;
+    private final boolean quickMode;
+
+    public Comparer(Bootstrap bootstrap, double relativeThreshold, boolean quickMode) {
+        this.bootstrap = bootstrap;
+        this.relativeThreshold = relativeThreshold;
+        this.quickMode = quickMode;
+    }
+
+    /** One comparison per metric, sorted by group and then by name. */
+    public List<MetricComparison> compare(List<RunRecord> runs) {
+        checkRuns(runs);
+        List<RunRecord> runsA = runs.stream().filter(r -> r.side().equals("A")).toList();
+        List<RunRecord> runsB = runs.stream().filter(r -> r.side().equals("B")).toList();
+
+        List<MetricComparison> comparisons = new ArrayList<>();
+        for (Metric first : firstOccurrenceOfEachMetric(runs).values()) {
+            double[] a = valuesOf(first.name(), runsA);
+            double[] b = valuesOf(first.name(), runsB);
+            comparisons.add(compareOne(first, a, b));
+        }
+        comparisons.sort(Comparator.comparing(MetricComparison::group).thenComparing(MetricComparison::name));
+        return comparisons;
+    }
+
+    private MetricComparison compareOne(Metric metric, double[] a, double[] b) {
+        if (a == null) {
+            return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
+                    null, Percentiles.median(b), null, Verdict.MISSING_IN_A);
+        }
+        if (b == null) {
+            return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
+                    Percentiles.median(a), null, null, Verdict.MISSING_IN_B);
+        }
+        Interval interval = bootstrap.differenceOfMedians(a, b);
+        double medianA = Percentiles.median(a);
+        Verdict verdict = Judge.decide(interval, medianA, metric.direction(), relativeThreshold, quickMode);
+        return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
+                medianA, Percentiles.median(b), interval, verdict);
+    }
+
+    private static void checkRuns(List<RunRecord> runs) {
+        if (runs.isEmpty()) {
+            throw new IllegalArgumentException("there are no runs to compare");
+        }
+        String scenario = runs.get(0).result().scenario();
+        long countA = 0;
+        long countB = 0;
+        for (RunRecord run : runs) {
+            if (!run.result().scenario().equals(scenario)) {
+                throw new IllegalArgumentException("runs of different scenarios: '" + scenario
+                        + "' and '" + run.result().scenario() + "' (" + run.name() + ")");
+            }
+            if (run.result().error() != null) {
+                throw new IllegalArgumentException("run " + run.name() + " failed: " + run.result().error());
+            }
+            if (run.side().equals("A")) {
+                countA++;
+            } else {
+                countB++;
+            }
+        }
+        if (countA != countB) {
+            throw new IllegalArgumentException("A has " + countA + " runs and B has " + countB);
+        }
+    }
+
+    /** The first time each metric name appears, in order; checks that its direction never changes. */
+    private static Map<String, Metric> firstOccurrenceOfEachMetric(List<RunRecord> runs) {
+        Map<String, Metric> first = new LinkedHashMap<>();
+        for (RunRecord run : runs) {
+            for (Metric metric : run.result().metrics()) {
+                Metric seen = first.putIfAbsent(metric.name(), metric);
+                if (seen != null && seen.direction() != metric.direction()) {
+                    throw new IllegalArgumentException("metric " + metric.name()
+                            + " has a different direction in run " + run.name());
+                }
+            }
+        }
+        return first;
+    }
+
+    /**
+     * The values of a metric in the runs of one side: all of them, or {@code null}
+     * if no run of that side has it. If only some runs have it, that is an error.
+     */
+    private static double[] valuesOf(String name, List<RunRecord> sideRuns) {
+        List<Double> values = new ArrayList<>();
+        String missingIn = null;
+        for (RunRecord run : sideRuns) {
+            Metric found = run.result().metrics().stream().filter(m -> m.name().equals(name)).findFirst().orElse(null);
+            if (found == null) {
+                missingIn = run.name();
+            } else {
+                values.add(found.value());
+            }
+        }
+        if (values.isEmpty()) {
+            return null;
+        }
+        if (missingIn != null) {
+            throw new IllegalArgumentException("metric " + name + " is missing in run " + missingIn);
+        }
+        return values.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+}
