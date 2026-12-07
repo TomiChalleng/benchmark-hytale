@@ -29,7 +29,7 @@ public final class AgentPlugin extends JavaPlugin {
             // Without a valid configuration there is nowhere to write a result: stop the
             // server at boot, so the orchestrator fails at once and points to server.log.
             getLogger().at(Level.SEVERE).withCause(e).log("benchmark agent: " + e.getMessage());
-            getEventRegistry().register(BootEvent.class, event -> shutdown());
+            getEventRegistry().register(BootEvent.class, event -> stopServer());
             return;
         }
         if (config.isEmpty()) {
@@ -37,14 +37,14 @@ public final class AgentPlugin extends JavaPlugin {
         }
         SystemScheduler scheduler = new SystemScheduler(error -> {
             getLogger().at(Level.SEVERE).withCause(error).log("benchmark agent: a task failed");
-            shutdown();
+            stopServer();
         });
         String version = Objects.requireNonNullElse(ManifestUtil.getVersion(), "unknown");
-        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), this::shutdown, scheduler, version);
+        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
     }
 
-    private void shutdown() {
+    private void stopServer() {
         HytaleServer.get().shutdownServer();
     }
 }
