@@ -1,0 +1,181 @@
+package io.github.tomichalleng.benchmark.orchestrator.report;
+
+import io.github.tomichalleng.benchmark.format.MachineConditions;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.Interval;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.Verdict;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Writes the comparison report in Markdown, readable on GitHub.
+ *
+ * <p>Every number goes through {@link String#format(Locale, String, Object...)} with
+ * {@link Locale#ROOT}, so the report is the same on every machine, whatever its language.
+ */
+public final class MarkdownReport {
+
+    /** Written wherever a value is not available. */
+    private static final String DASH = "—";
+
+    /** Order of the lines in the summary: good news first, then bad news, then the rest. */
+    private static final List<Verdict> SUMMARY_ORDER = List.of(
+            Verdict.IMPROVEMENT, Verdict.LIKELY_IMPROVEMENT,
+            Verdict.REGRESSION, Verdict.LIKELY_REGRESSION,
+            Verdict.NO_CHANGE, Verdict.INCONCLUSIVE,
+            Verdict.MISSING_IN_A, Verdict.MISSING_IN_B);
+
+    private MarkdownReport() {
+    }
+
+    /**
+     * @param scenario   scenario name
+     * @param mode       {@code quick} or {@code full}
+     * @param metrics    one comparison per metric, already in the order they should appear
+     * @param runs       the runs, in the order they were executed
+     * @param parameters the statistical settings
+     */
+    public static String generate(String scenario, String mode, List<MetricComparison> metrics,
+            List<RunRecord> runs, StatisticsParameters parameters) {
+        StringBuilder out = new StringBuilder();
+        out.append("# Report: ").append(scenario).append(" (").append(mode).append(")\n");
+        appendWarnings(out, runs);
+        appendSummary(out, metrics);
+        appendMetricGroups(out, metrics);
+        appendMachineConditions(out, runs);
+        appendParameters(out, parameters);
+        return out.toString();
+    }
+
+    private static void appendWarnings(StringBuilder out, List<RunRecord> runs) {
+        List<String> lines = new ArrayList<>();
+        for (RunRecord run : runs) {
+            for (String warning : run.conditions().warnings()) {
+                lines.add("- " + run.name() + ": " + warning);
+            }
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
+        startSection(out, "Warnings");
+        lines.forEach(line -> out.append(line).append('\n'));
+    }
+
+    private static void appendSummary(StringBuilder out, List<MetricComparison> metrics) {
+        startSection(out, "Summary");
+        for (Verdict verdict : SUMMARY_ORDER) {
+            List<String> names = metrics.stream().filter(m -> m.verdict() == verdict).map(MetricComparison::name).toList();
+            if (!names.isEmpty()) {
+                out.append("- **").append(capitalize(verdict.text())).append(":** ")
+                        .append(String.join(", ", names)).append('\n');
+            }
+        }
+    }
+
+    private static void appendMetricGroups(StringBuilder out, List<MetricComparison> metrics) {
+        // LinkedHashMap keeps the groups in the order they first appear.
+        Map<String, List<MetricComparison>> byGroup = new LinkedHashMap<>();
+        for (MetricComparison metric : metrics) {
+            byGroup.computeIfAbsent(metric.group(), group -> new ArrayList<>()).add(metric);
+        }
+        for (Map.Entry<String, List<MetricComparison>> group : byGroup.entrySet()) {
+            startSection(out, group.getKey());
+            out.append("| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |\n");
+            out.append("|---|---|---|---|---|---|---|\n");
+            for (MetricComparison m : group.getValue()) {
+                row(out, m.name(), m.unit(), number(m.medianA()), number(m.medianB()),
+                        difference(m), interval(m.interval()), m.verdict().text());
+            }
+        }
+    }
+
+    private static void appendMachineConditions(StringBuilder out, List<RunRecord> runs) {
+        startSection(out, "Machine conditions");
+        out.append("| Run | Hytale | Java | CPU | Governor | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |\n");
+        out.append("|---|---|---|---|---|---|---|---|---|\n");
+        for (RunRecord run : runs) {
+            MachineConditions c = run.conditions();
+            row(out, run.name(), run.result().hytaleVersion(), run.result().javaVersion(),
+                    text(c.cpuModel()), text(c.governor()),
+                    format("%.0f", c.meanFrequencyMhz()), format("%.0f", c.baseFrequencyMhz()),
+                    format("%.1f", c.maxTemperatureC()), yesNo(c.onAcPower()));
+        }
+    }
+
+    private static void appendParameters(StringBuilder out, StatisticsParameters p) {
+        startSection(out, "Parameters");
+        out.append("- Runs per side: ").append(p.runsPerSide()).append('\n');
+        out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
+        out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
+                p.resamples(), 100 * p.level(), p.seed()));
+    }
+
+    // ---------- small helpers ----------
+
+    /** A blank line, the heading, and another blank line. */
+    private static void startSection(StringBuilder out, String title) {
+        out.append("\n## ").append(title).append("\n\n");
+    }
+
+    private static void row(StringBuilder out, String... cells) {
+        out.append("| ").append(String.join(" | ", cells)).append(" |\n");
+    }
+
+    /** "-100.00 (-10.0 %)"; without the percentage when A's median is 0 or missing. */
+    private static String difference(MetricComparison m) {
+        if (m.interval() == null) {
+            return DASH;
+        }
+        double estimate = m.interval().estimate();
+        String absolute = signed(estimate);
+        if (m.medianA() == null || m.medianA() == 0) {
+            return absolute;
+        }
+        double percent = 100 * estimate / Math.abs(m.medianA());
+        return absolute + String.format(Locale.ROOT, " (%+.1f %%)", noNegativeZero(percent));
+    }
+
+    private static String interval(Interval ci) {
+        if (ci == null) {
+            return DASH;
+        }
+        return "[" + signed(ci.lower()) + ", " + signed(ci.upper()) + "]";
+    }
+
+    private static String number(Double value) {
+        return format("%.2f", value);
+    }
+
+    private static String signed(double value) {
+        return String.format(Locale.ROOT, "%+.2f", noNegativeZero(value));
+    }
+
+    /** Formats a value that may be missing. */
+    private static String format(String pattern, Double value) {
+        return value == null ? DASH : String.format(Locale.ROOT, pattern, value);
+    }
+
+    private static String text(String value) {
+        return value == null ? DASH : value;
+    }
+
+    private static String yesNo(Boolean value) {
+        if (value == null) {
+            return DASH;
+        }
+        return value ? "yes" : "no";
+    }
+
+    private static String capitalize(String s) {
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** In floating point, -0.0 exists and would print as "-0.00"; adding 0.0 turns it into +0.0. */
+    private static double noNegativeZero(double value) {
+        return value + 0.0;
+    }
+}

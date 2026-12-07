@@ -1,0 +1,43 @@
+# Report: chunks-generation (quick)
+
+## Warnings
+
+- B-2: on battery: the CPU may lower its frequency
+
+## Summary
+
+- **Likely improvement:** generation_total_ms
+- **Likely regression:** ticks_over_budget
+- **No change:** tick_p95_ms
+- **Missing in B:** x_ms
+
+## Chunks
+
+| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |
+|---|---|---|---|---|---|---|
+| generation_total_ms | ms | 1000.00 | 900.00 | -100.00 (-10.0 %) | [-130.00, -70.00] | likely improvement |
+
+## Tick
+
+| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |
+|---|---|---|---|---|---|---|
+| tick_p95_ms | ms | 12.50 | 12.60 | +0.10 (+0.8 %) | [-0.30, +0.40] | no change |
+| ticks_over_budget | ticks | 0.00 | 2.00 | +2.00 | [+1.00, +3.00] | likely regression |
+| x_ms | ms | 3.00 | — | — | — | missing in B |
+
+## Machine conditions
+
+| Run | Hytale | Java | CPU | Governor | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |
+|---|---|---|---|---|---|---|---|---|
+| A-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+| B-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+| B-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | — | no |
+| A-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+| A-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+| B-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+
+## Parameters
+
+- Runs per side: 3
+- Relative threshold: 5.0 %
+- Bootstrap: 10000 resamples, 95 % confidence, seed 42

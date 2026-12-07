@@ -1,0 +1,101 @@
+package io.github.tomichalleng.benchmark.orchestrator.report;
+
+import static io.github.tomichalleng.benchmark.format.Direction.LOWER_IS_BETTER;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.tomichalleng.benchmark.format.MachineConditions;
+import io.github.tomichalleng.benchmark.format.RunResult;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.Interval;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.Verdict;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The Markdown report. The main test is a "golden" test: the whole report is
+ * compared with a file kept in src/test/resources/expected-report.md.
+ */
+class MarkdownReportTest {
+
+    private static final StatisticsParameters PARAMETERS = new StatisticsParameters(10_000, 0.95, 42L, 0.05, 3);
+
+    private static final List<MetricComparison> METRICS = List.of(
+            new MetricComparison("generation_total_ms", "Chunks", "ms", LOWER_IS_BETTER,
+                    1000.0, 900.0, new Interval(-100, -130, -70), Verdict.LIKELY_IMPROVEMENT),
+            new MetricComparison("tick_p95_ms", "Tick", "ms", LOWER_IS_BETTER,
+                    12.5, 12.6, new Interval(0.1, -0.3, 0.4), Verdict.NO_CHANGE),
+            new MetricComparison("ticks_over_budget", "Tick", "ticks", LOWER_IS_BETTER,
+                    0.0, 2.0, new Interval(2, 1, 3), Verdict.LIKELY_REGRESSION),
+            new MetricComparison("x_ms", "Tick", "ms", LOWER_IS_BETTER,
+                    3.0, null, null, Verdict.MISSING_IN_B));
+
+    private static final MachineConditions GOOD =
+            new MachineConditions("i5-11400H", "performance", 3900.0, 2700.0, 78.5, true, List.of());
+    private static final MachineConditions ON_BATTERY = new MachineConditions("i5-11400H", "performance",
+            3900.0, 2700.0, null, false, List.of("on battery: the CPU may lower its frequency"));
+
+    private static RunRecord run(String side, int index, MachineConditions conditions) {
+        var result = new RunResult(1, "chunks-generation", "0.7.7", "25.0.1", 40, List.of(), null);
+        return new RunRecord(side, index, result, conditions);
+    }
+
+    /** Runs in ABBA order; B-2 ran on battery. */
+    private static final List<RunRecord> RUNS = List.of(
+            run("A", 1, GOOD), run("B", 1, GOOD), run("B", 2, ON_BATTERY),
+            run("A", 2, GOOD), run("A", 3, GOOD), run("B", 3, GOOD));
+
+    private static String expectedReport() throws IOException {
+        try (InputStream in = MarkdownReportTest.class.getResourceAsStream("/expected-report.md")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void reportMatchesTheExpectedOne() throws IOException {
+        assertEquals(expectedReport(), MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS));
+    }
+
+    @Test
+    void reportDoesNotDependOnTheSystemLanguage() throws IOException {
+        Locale original = Locale.getDefault();
+        try {
+            // In German (as in Spanish) the decimal separator is a comma.
+            Locale.setDefault(Locale.GERMANY);
+            assertEquals(expectedReport(), MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS));
+        } finally {
+            Locale.setDefault(original);
+        }
+    }
+
+    @Test
+    void summaryListsOnlyTheVerdictsPresent() {
+        String report = MarkdownReport.generate("chunks-generation", "quick", List.of(METRICS.get(1)), RUNS, PARAMETERS);
+        assertTrue(report.contains("- **No change:** tick_p95_ms"), report);
+        assertFalse(report.contains("improvement:"), report);
+    }
+
+    @Test
+    void warningsAppearAtTheTopOnlyWhenThereAreSome() {
+        String withWarnings = MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS);
+        assertTrue(withWarnings.indexOf("## Warnings") < withWarnings.indexOf("## Summary"));
+
+        List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
+        String withoutWarnings = MarkdownReport.generate("chunks-generation", "quick", METRICS, cleanRuns, PARAMETERS);
+        assertFalse(withoutWarnings.contains("## Warnings"));
+    }
+
+    @Test
+    void unavailableValuesAreShownAsADash() {
+        var unknown = new MachineConditions(null, null, null, null, null, null, List.of());
+        String report = MarkdownReport.generate("chunks-generation", "quick", METRICS,
+                List.of(run("A", 1, unknown)), PARAMETERS);
+        assertTrue(report.contains("| A-1 | 0.7.7 | 25.0.1 | — | — | — | — | — | — |"), report);
+    }
+}
