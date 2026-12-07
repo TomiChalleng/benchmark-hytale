@@ -249,6 +249,17 @@ class QuickRunnerTest {
     }
 
     @Test
+    void aFullModeScenarioIsRefused() {
+        // Quick mode gives only "likely" verdicts; a full-mode scenario would get firm ones from 3 runs.
+        var full = new Scenario("idle", "full", referenceWorld.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of());
+
+        var e = assertThrows(IllegalArgumentException.class, () -> runner(Map.of()).run(full, comparison, agentJar));
+
+        assertTrue(e.getMessage().contains("full"), e.getMessage());
+        assertEquals(List.of(), started);
+    }
+
+    @Test
     void missingAgentJarFailsBeforeAnyRun() {
         Path missing = temp.resolve("agent/build/libs/benchmark-agent.jar");
 

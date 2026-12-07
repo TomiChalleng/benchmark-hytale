@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -79,7 +78,8 @@ public final class ServerProcess implements AutoCloseable {
     public Path awaitResult(Duration limit, Duration exitGrace) throws RunFailedException {
         String run = runDir.getFileName().toString();
         Path result = runDir.resolve("result.json");
-        Instant deadline = Instant.now().plus(limit);
+        // System.nanoTime, not the wall clock: a clock adjustment (NTP) must not move the deadline.
+        long deadline = System.nanoTime() + limit.toNanos();
         while (true) {
             // The agent writes result.json atomically: if it exists, it is complete.
             if (Files.exists(result)) {
@@ -96,7 +96,7 @@ public final class ServerProcess implements AutoCloseable {
                 throw new RunFailedException(run, log,
                         "the server exited (code " + process.exitValue() + ") without writing result.json");
             }
-            if (Instant.now().isAfter(deadline)) {
+            if (System.nanoTime() - deadline > 0) {
                 close();
                 throw new RunFailedException(run, log,
                         "timed out after " + limit.toSeconds() + " s without writing result.json");

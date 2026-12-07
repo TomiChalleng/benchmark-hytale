@@ -33,6 +33,17 @@ class PercentilesTest {
     }
 
     @Test
+    void nearestRankIsNotFooledByFloatingPoint() {
+        // The bootstrap asks for 100 * (1 - 0.95) / 2, which is 2.500000000000002 in floating
+        // point: of 10,000 values it must still take the 250th, not the 251st.
+        double[] v = new double[10_000];
+        for (int i = 0; i < v.length; i++) {
+            v[i] = i + 1;
+        }
+        assertEquals(250, Percentiles.nearestRank(v, 100 * (1 - 0.95) / 2));
+    }
+
+    @Test
     void nearestRankWithASingleValue() {
         double[] v = {7};
         assertEquals(7, Percentiles.nearestRank(v, 1));

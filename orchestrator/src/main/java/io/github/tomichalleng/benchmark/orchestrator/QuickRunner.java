@@ -89,11 +89,17 @@ public final class QuickRunner {
      *
      * @return the comparison's directory, which contains {@code report.md}
      * @throws NoSuchFileException      if the reference world or the agent JAR does not exist (before any server starts)
-     * @throws IllegalArgumentException if the reference world is not the scenario's (before any server starts)
+     * @throws IllegalArgumentException if the scenario is not in quick mode or the reference world is not the
+     *                                  scenario's (before any server starts)
      * @throws RunFailedException    if a run fails; nothing else runs and there is no report
      * @throws IllegalStateException if {@link #stop()} was already called
      */
     public Path run(Scenario scenario, Comparison comparison, Path agentJar) throws RunFailedException, IOException {
+        if (!scenario.mode().equals("quick")) {
+            // Quick mode gives "likely" verdicts from few runs; full mode's firm verdicts need more.
+            throw new IllegalArgumentException("bench quick runs only quick-mode scenarios, but '" + scenario.name()
+                    + "' is in mode '" + scenario.mode() + "'");
+        }
         Path world = Path.of(scenario.referenceWorld()).toAbsolutePath().normalize();
         if (!Files.isDirectory(world)) {
             throw new NoSuchFileException(world.toString(), null,

@@ -140,6 +140,18 @@ class AgentFlowTest {
     }
 
     @Test
+    void ticksThatDoNotReachBackToTheWindowStartProduceAnError() throws Exception {
+        // The server's buffer only kept ticks from boot + 3 s on: the start of the window is lost.
+        long[] timestamps = {BOOT + 3 * SECOND, BOOT + 4 * SECOND, BOOT + 5 * SECOND};
+        long[] durations = {10 * MILLISECOND, 10 * MILLISECOND, 10 * MILLISECOND};
+        flow("measure", 2, 3, () -> new TickSamples(timestamps, durations)).onServerBooted();
+        scheduler.runAll();
+
+        assertTrue(result().error().contains("does not cover"), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
     void measurementLongerThan290SecondsProducesAnError() throws Exception {
         flow("measure", 10, 300, AgentFlowTest::ticks).onServerBooted();
 

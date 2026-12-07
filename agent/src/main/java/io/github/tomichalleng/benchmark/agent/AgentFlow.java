@@ -6,7 +6,9 @@ import io.github.tomichalleng.benchmark.format.Scenario;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * What the agent does once the server has booted:
@@ -99,8 +101,14 @@ public final class AgentFlow {
         long endNanos = scheduler.nowNanos();
         double seconds = (endNanos - startNanos) / 1e9;
         try {
-            long[] durations = TickWindow.select(ticks.read(), startNanos, endNanos);
-            if (durations.length == 0) {
+            TickSamples samples = ticks.read();
+            long[] durations = TickWindow.select(samples, startNanos, endNanos);
+            long oldest = Arrays.stream(samples.timestampsNanos()).min().orElse(Long.MIN_VALUE);
+            if (oldest > startNanos) {
+                // The server's buffer is full and has dropped the first ticks of the window.
+                finish(List.of(), seconds, String.format(Locale.ROOT, "the server's tick buffer does not cover the"
+                        + " whole window: its oldest tick is %.1f s after the window start", (oldest - startNanos) / 1e9));
+            } else if (durations.length == 0) {
                 finish(List.of(), seconds, "no ticks in the measurement window");
             } else {
                 finish(TickSummary.metrics(durations, TICK_BUDGET_MS), seconds, null);

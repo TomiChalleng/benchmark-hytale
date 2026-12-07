@@ -39,6 +39,7 @@ With what was learned in Tasks 10 and 11 and a second look at the stable server 
 4. The first real run no longer expects zero `likely` verdicts: with 3 runs per side some are expected from noise alone (Task 13).
 5. The test laptop has a small system disk: server copies, worlds, results and the Gradle cache live on the large disk (see `STATUS.md`). The machine guide gains this and the Java requirement (a JDK 25, not only a JRE).
 6. Review focus: new tests from Task 10 added, and a sixth item for relative paths.
+8. Whole-branch review by a separate reviewer (after Task 11c): fixed the three important findings (reference worlds checked against the scenario in the agent, before quick runs and after `prepare-world`; `prepare-world` requires a clean exit and copies atomically; results save `comparison.json` and the report lists A and B) and five small ones (nearest-rank floating point, tick buffer coverage, `nanoTime` deadlines, `bench quick` refuses full-mode scenarios, guide formatting). Deferred to their tasks: see Tasks 12 and 13.
 7. Decision 0005 (the user's, after looking at other benchmarks): in quick mode, run directories live on tmpfs. It becomes the first piece of Task 12. The notes Tasks 13 and 14 write become 0006 and 0007.
 
 ## Global constraints
@@ -361,7 +362,7 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
 - [x] Piece (a): tests, code, passing; committed.
 - [x] Piece (b): tests, code, passing; committed.
 - [x] Piece (c), step 1: `SystemSchedulerTest` written, seen failing, approved; implement `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, the scenario and the example comparison.
-- [ ] Piece (c), step 2 (the user): copy the server to its own folder (`Server/` and `Assets.zip`, for example `~/hytale-servers/0.7.7/`; on the test laptop `~/hytale-servers` is a symlink to the large disk), set `hytale.serverJar` to that copy, then `./gradlew build`. Expected: `BUILD SUCCESSFUL` with the agent included and its tests passing.
+- [x] Piece (c), step 2 (the user, done 2026-12-07 with server 0.7.7): copy the server to its own folder (`Server/` and `Assets.zip`, for example `~/hytale-servers/0.7.7/`; on the test laptop `~/hytale-servers` is a symlink to the large disk), set `hytale.serverJar` to that copy, then `./gradlew build`. Expected: `BUILD SUCCESSFUL` with the agent included and its tests passing.
 - [ ] Piece (c), step 3: first real run (the user, on the laptop).
   1. `./gradlew :agent:shadowJar :orchestrator:installDist`.
   2. Copy `comparisons/noise.example.json` to `comparisons/noise.local.json` with A = B = the server without mods.
@@ -374,6 +375,8 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
 - [ ] Piece (c), step 4: commit `feat(agent): minimal plugin and idle scenario`.
 
 ### Task 12: Focused scenario `chunks-generation`
+
+**From the whole-branch review:** the report's parameters must list the scenario's details (warm-up, measurement, seed, reference world and `parameters`), since the centers and radius matter. A metric name repeated inside one result must fail instead of being de-duplicated, and an exception in `MachineSampler` must not silently stop the sampling. When a run is aborted or stopped with Ctrl+C, the work copy on tmpfs is deleted, so no world copies stay in RAM.
 
 **First piece: run directories on tmpfs (decision 0005).** `QuickRunner` gains a work root (default `/dev/shm/benchmark-hytale`, tmpfs on any Linux; option `--work-dir`). Each run is prepared and executed there; afterwards `result.json`, `conditions.json`, `benchmark-agent.json` and `server.log` are copied to `results/<comparison>/<run>/` and the work copy is deleted (on failure, the whole run directory is copied for diagnosis). The orchestrator reads `/proc/self/mountinfo` to check that the work root is on tmpfs; if not, every run gets the warning `"run directory is not on tmpfs: disk timing adds noise"`. The report's parameters gain `- Run directories: tmpfs` (or the file system type). Tests: `runsHappenInTheWorkRootAndResultsAreCopied`, `aFailedRunIsCopiedWhole`, `workRootNotOnTmpfsWarns` (with a fake mountinfo file).
 
@@ -422,6 +425,7 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*FalsePositiveRateTest' -i`. Expected: PASS, with the table in the output.
 - [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0006 the duration, the verdicts and the observed CV of each metric.
 - [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0006 the CV of each metric with and without the settings.
+- [ ] **From the whole-branch review, for note 0006:** count metrics near zero (`ticks_over_budget`) get a `likely` verdict from one GC pause per run, because the zero-median rule has no threshold and a 0→1 change is −100 %; consider an absolute floor. Also check in the first real runs whether the mean frequency of mostly idle cores triggers false throttling warnings.
 - [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria: 1, the three repetitions give only `no change` or `inconclusive`; 2, about 5 minutes. If both cannot be met, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 

@@ -24,7 +24,14 @@ public final class Percentiles {
             throw new IllegalArgumentException("percentile must be in (0, 100] (is " + p + ")");
         }
         double[] sorted = sortedCopy(values);
-        int position = (int) Math.ceil(p * sorted.length / 100.0) - 1;
+        double rank = p * sorted.length / 100.0;
+        // In floating point p·n/100 can land a hair above a whole number (for example
+        // 2.500000000000002 · 10000 / 100): treat that as the whole number, or ceil would skip one rank.
+        double whole = Math.rint(rank);
+        if (Math.abs(rank - whole) < 1e-9) {
+            rank = whole;
+        }
+        int position = (int) Math.ceil(rank) - 1;
         return sorted[position];
     }
 
