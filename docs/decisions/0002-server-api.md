@@ -112,3 +112,11 @@ Mixin stays available for the day we need something the server does not expose.
 - `--auth-mode offline` exists in stable (`OFFLINE`, and also `INSECURE`).
 - The server installs a JVM shutdown hook (`HytaleServer`), so a normal termination signal lets it save and stop cleanly.
 - A chunk is 32 × 32 blocks (`ChunkUtil.SIZE`).
+
+### Q15. The tick buffer and how the agent reaches it (second review, 2026-12-07, stable branch)
+
+- `TickingThread` builds the tick metric with `HistoricMetric.builder(tickStepNanos, ...)` and periods of 10 s, 1 min and 5 min. `HistoricMetric` keeps one ring buffer sized `longest period / minimum interval`: 9,000 entries at 30 TPS. **Every tick is kept**; nothing is averaged. A 290 s window fits even at a full 30 TPS.
+- The value recorded is the tick's duration and its timestamp is `System.nanoTime()` taken **after** the tick. A tick belongs to the window by the time it ended. The agent's clock must be `System.nanoTime()` too.
+- `TickingThread.setTps(...)` replaces the metric object, so the agent reads `getBufferedTickLengthMetricSet()` at the end of the window, not at boot.
+- The default world: `Universe.get().getWorld(World.DEFAULT)` (`CoreServer/.../server/core/universe/Universe.java`). `World` implements `Executor` (`execute(Runnable)`), which runs a task on the world's thread.
+- `HytaleServer.SCHEDULED_EXECUTOR` is the server's own single-thread scheduler; the agent uses its own, so it never delays the server's tasks.

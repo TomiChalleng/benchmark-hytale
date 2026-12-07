@@ -29,6 +29,17 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 3. **Task 11:** plan 1 scenarios have no players, so the world ticks in idle mode (Q10). This does not change how ticks are measured, but it is recorded in the report's parameters so that runs with and without players are never compared.
 4. **Task 12:** the chunk centers move from chunk 2000 to about chunk 200 (6,400 blocks), close enough to be ordinary terrain; the first real run confirms what is there.
 
+## Second review, after Task 10 (2026-12-07)
+
+With what was learned in Tasks 10 and 11 and a second look at the stable server code (decision 0002, Q15):
+
+1. Tasks 4 to 10 are marked done; Tasks 10 and 11 now describe what was built, with the decisions taken while building it (for example `QuickRunner.stop()`, `bench compare` reading `A-1/benchmark-agent.json`, `AgentFlow` receiving the Hytale version, `prepare` mode writing an empty result).
+2. Task 11 is split into three pieces; the plugin piece gains `SystemScheduler` (it was missing) and the details of reading the tick metric found in Q15.
+3. The manual checks of Task 9 (machine readings) and Task 10 (Ctrl+C) move to Task 11's first real run, since there is nothing real to run before.
+4. The first real run no longer expects zero `likely` verdicts: with 3 runs per side some are expected from noise alone (Task 13).
+5. The test laptop has a small system disk: server copies, worlds, results and the Gradle cache live on the large disk (see `STATUS.md`). The machine guide gains this and the Java requirement (a JDK 25, not only a JRE).
+6. Review focus: new tests from Task 10 added, and a sixth item for relative paths.
+
 ## Global constraints
 
 - Java 25 in every module (Gradle toolchain `JavaLanguageVersion.of(25)`).
@@ -37,7 +48,8 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 - The path to `HytaleServer.jar` lives in `~/.gradle/gradle.properties` as `hytale.serverJar=<path>`, outside the repository.
 - Tick budget: 33 ms (30 TPS).
 - Verdicts, with this exact text in the report: `improvement`, `regression`, `no change`, `inconclusive`; in quick mode, `likely improvement` and `likely regression`; for metrics present on only one side, `missing in A` and `missing in B`.
-- Statistics: difference of medians B − A; percentile bootstrap confidence interval at 95 %; 10,000 resamples; fixed seed, recorded in the report.
+- Statistics: difference of medians B − A; percentile bootstrap confidence interval at 95 %; 10,000 resamples; fixed seed (42), recorded in the report.
+- Every path given to the server (command line and `benchmark-agent.json`) is absolute, because the server's working directory is its run directory.
 - Percentiles: nearest-rank method (`sorted[ceil(p·n/100) − 1]`), the same in the agent and in the orchestrator.
 - Root package `io.github.tomichalleng.benchmark`. Command `bench`. Everything in the repository in English (decision 0003).
 - Numbers in the report use `Locale.ROOT`, so they do not depend on the system language.
@@ -46,11 +58,12 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 
 ## Review focus
 
-1. **A run without `result.json`** (the server does not start, the agent fails or time runs out): the comparison aborts and the message names the run and its log; it never computes with fewer runs. Tests: Task 8, `missingResultAbortsWithTheLogPath`; Task 10, `aFailedRunAbortsWithoutAReport`.
-2. **A Hytale update breaks the tick source or the chunk API:** the agent writes `result.json` with a non-null `error` and the orchestrator aborts showing that text. Tests: Task 3, `resultWithAnErrorIsReadAndExposed`; Task 10, `resultWithAnErrorAborts`; Task 11, `unavailableTickSourceProducesAResultWithAnError`.
-3. **The user interrupts with Ctrl+C:** no orphan server is left behind to add noise to the next test. Tests: Task 8, `closeKillsTheProcessAndItsChildren`; Task 10, manual check of the shutdown hook.
+1. **A run without `result.json`** (the server does not start, the agent fails or time runs out): the comparison aborts and the message names the run and its log; it never computes with fewer runs. Tests: Task 8, `missingResultAbortsWithTheLogPath`; Task 10, `aFailedRunAbortsWithoutAReport`, `unreadableResultAbortsNamingTheRun` and `compareRefusesAnAbortedComparison`.
+2. **A Hytale update breaks the tick source or the chunk API:** the agent writes `result.json` with a non-null `error` and the orchestrator aborts showing that text. Tests: Task 3, `resultWithAnErrorIsReadAndExposed`; Task 10, `resultWithAnErrorAborts`; Task 11, `unavailableTickSourceProducesAResultWithAnError` and `anUnexpectedExceptionProducesAResultWithAnError`.
+3. **The user interrupts with Ctrl+C:** no orphan server is left behind to add noise to the next test. Tests: Task 8, `closeKillsTheProcessAndItsChildren`; Task 10, `stopKillsTheActiveServer` and `nothingStartsAfterStop` (also for `prepare-world`); manual check in Task 11's first real run.
 4. **A metric whose median in A is zero** (for example, ticks over budget): the verdict does not divide by zero. Test: Task 5, `zeroMedianInAUsesTheAbsoluteDifference`.
 5. **A and B report different metrics** (a mod adds a metric, or the agent is a different version): the metric shows as `missing in A` or `missing in B` and is not compared. Test: Task 5, `metricOnOnlyOneSideIsNotCompared`.
+6. **Relative paths:** `bench` is run from the repository with relative paths (`results`, `worlds/idle`), but each server runs inside its run directory, so a relative path would point elsewhere. Test: Task 10, `relativeResultsRootStillGivesAbsolutePaths`.
 
 ---
 
@@ -65,7 +78,7 @@ After tasks 1 to 7, the remaining tasks were checked against the stable server c
 
 - [x] **Step 1:** wrapper and version catalog.
 - [x] **Step 2:** `STATUS.md`, checklist and note 0001.
-- [ ] **Step 3:** the user runs `./gradlew build` on their machine. Expected: `BUILD SUCCESSFUL` (with the agent warning if `hytale.serverJar` is not set). The JAR is usually at `~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Server/HytaleServer.jar` with the Flatpak launcher; confirm with `find ~ -name HytaleServer.jar`.
+- [x] **Step 3:** the user runs `./gradlew build` on their machine (done 2026-12-07). Expected: `BUILD SUCCESSFUL` (with the agent warning if `hytale.serverJar` is not set). The JAR is usually at `~/.var/app/com.hypixel.HytaleLauncher/data/Hytale/install/release/package/game/latest/Server/HytaleServer.jar` with the Flatpak launcher; confirm with `find ~ -name HytaleServer.jar`.
 - [x] **Step 4:** commit and push to `TomiChalleng/benchmark-hytale`.
 
 ### Task 2: Reading the server code (decision 0002) (done)
@@ -108,7 +121,7 @@ Rules: unknown fields are ignored; every known field must be present (optional o
 
 - [x] Tests (24) written, seen failing, implemented, passing; committed.
 
-### Task 4: Bootstrap of the difference of medians
+### Task 4: Bootstrap of the difference of medians (done)
 
 **Files:**
 - Create: `orchestrator/src/main/java/io/github/tomichalleng/benchmark/orchestrator/statistics/{Interval,Bootstrap}.java`
@@ -120,13 +133,13 @@ Rules: unknown fields are ignored; every known field must be present (optional o
 
 Algorithm: `estimate = median(b) − median(a)`. Each resample draws, with replacement, `a.length` values from `a` and `b.length` from `b` (with a `SplittableRandom(seed)`), and records the difference of medians. `lower` and `upper` are the nearest-rank percentiles `100·(1−level)/2` and `100·(1+level)/2` of those differences.
 
-- [ ] **Step 1: failing tests** (10,000 resamples, level 0.95, seed 42): `separatedSamplesGiveAnIntervalThatExcludesZero` (a = {10,11,12}, b = {20,21,22} → `(10, 8, 12)`); `overlappingSamplesGiveAnIntervalThatIncludesZero`; `identicalSamplesGiveZero`; `theSameSeedGivesTheSameResult`; `sidesOfDifferentSizesWork`.
-- [ ] **Step 2:** run `./gradlew :orchestrator:test --tests '*BootstrapTest'`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS.
-- [ ] **Step 5:** commit `feat(statistics): bootstrap interval for the difference of medians`.
+- [x] **Step 1: failing tests** (10,000 resamples, level 0.95, seed 42): `separatedSamplesGiveAnIntervalThatExcludesZero` (a = {10,11,12}, b = {20,21,22} → `(10, 8, 12)`); `overlappingSamplesGiveAnIntervalThatIncludesZero`; `identicalSamplesGiveZero`; `theSameSeedGivesTheSameResult`; `sidesOfDifferentSizesWork`.
+- [x] **Step 2:** run `./gradlew :orchestrator:test --tests '*BootstrapTest'`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS.
+- [x] **Step 5:** commit `feat(statistics): bootstrap interval for the difference of medians`.
 
-### Task 5: Verdict and comparer
+### Task 5: Verdict and comparer (done)
 
 **Files:**
 - Create: `orchestrator/.../statistics/{Verdict,Judge,MetricComparison,RunRecord,Comparer}.java`
@@ -155,15 +168,15 @@ public final class Comparer { Comparer(Bootstrap b, double relativeThreshold, bo
 
 `Comparer` throws `IllegalArgumentException` if scenarios are mixed, if a run has an `error`, or if a metric changes direction between sides.
 
-- [ ] **Step 1: failing tests.**
+- [x] **Step 1: failing tests.**
   - `JudgeTest` (u = 0.05, `LOWER_IS_BETTER`, medianA = 100): `(−10,−12,−8)` → `IMPROVEMENT` (quick: `LIKELY_IMPROVEMENT`); `(10,8,12)` → `REGRESSION`; `(10,8,12)` with `HIGHER_IS_BETTER` → `IMPROVEMENT`; `(−1,−3,2)` → `NO_CHANGE`; `(−3,−4,−2)` → `NO_CHANGE`; `(−6,−7,−1)` → `IMPROVEMENT`; `(−8,−20,4)` → `INCONCLUSIVE`; `zeroMedianInAUsesTheAbsoluteDifference`: `(0,0,0)` → `NO_CHANGE`, `(2,1,3)` → `REGRESSION`, `(1,−1,3)` → `INCONCLUSIVE`.
   - `ComparerTest`: `computesMediansPerSide` (3 A + 3 B with `tick_p95_ms`); `metricOnOnlyOneSideIsNotCompared` (`x` only in B → `MISSING_IN_A`, `interval == null`); `mixedScenariosFail`; `runWithAnErrorFails`; `differentDirectionFails`; `outputSortedByGroupAndName`.
-- [ ] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS.
-- [ ] **Step 5:** commit `feat(statistics): per-metric verdict and A/B comparer`.
+- [x] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS.
+- [x] **Step 5:** commit `feat(statistics): per-metric verdict and A/B comparer`.
 
-### Task 6: Markdown report
+### Task 6: Markdown report (done)
 
 **Files:**
 - Create: `orchestrator/.../report/{StatisticsParameters,MarkdownReport}.java`
@@ -181,13 +194,13 @@ Fixed structure:
 5. `## Machine conditions`: `| Run | Hytale | Java | CPU | Governor | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |`; unavailable values are written `—`.
 6. `## Parameters`.
 
-- [ ] **Step 1: failing tests:** `reportMatchesTheExpectedOne` (a fixed case with 3 metrics and 6 runs, compared with `expected-report.md`); `summaryListsEachVerdict`; `warningsAppearAtTheTop`; `unavailableValueIsShownAsADash`.
-- [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*MarkdownReportTest'`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS.
-- [ ] **Step 5:** commit `feat(report): Markdown report readable on GitHub`.
+- [x] **Step 1: failing tests:** `reportMatchesTheExpectedOne` (a fixed case with 3 metrics and 6 runs, compared with `expected-report.md`); `summaryListsEachVerdict`; `warningsAppearAtTheTop`; `unavailableValueIsShownAsADash`.
+- [x] **Step 2:** `./gradlew :orchestrator:test --tests '*MarkdownReportTest'`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS.
+- [x] **Step 5:** commit `feat(report): Markdown report readable on GitHub`.
 
-### Task 7: Run plan, configurations and server command
+### Task 7: Run plan, configurations and server command (done)
 
 **Files:**
 - Create: `orchestrator/.../execution/{PlannedRun,RunPlan,Configuration,Comparison,RunDirectory,ServerCommand}.java` and `comparisons/example.json`
@@ -213,13 +226,13 @@ public final class ServerCommand { static List<String> build(Configuration c, Pa
 
 **Command:** `[<java of the current JVM>, ...jvmArgs, -Dbenchmark.config=<dir>/benchmark-agent.json, -jar, <hyinitJar or serverJar>, --assets, <assets>, --auth-mode, offline, --bind, 127.0.0.1:<port>, --universe, <dir>/universe, --disable-file-watcher]`, plus `--accept-early-plugins` if there are early mods. The working directory is `dir` (decision 0002, Q9). Hyinit requires `HytaleServer.jar` in the same folder; `Comparison.read` checks it.
 
-- [ ] **Step 1: failing tests:** `abbaOfThree` → A-1, B-1, B-2, A-2, A-3, B-3; `abbaOfFour` → A-1, B-1, B-2, A-2, A-3, B-3, B-4, A-4; `commandWithoutHyinit` (exact list equality); `commandWithHyinitAndEarlyMods`; `prepareCopiesWorldAndModsWithoutTouchingTheOriginal`; `prepareOnAnExistingDirectoryFails`; `missingJarFailsNamingThePath`; `hyinitWithoutServerNextToItFails`.
-- [ ] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS.
-- [ ] **Step 5:** commit `feat(execution): ABBA plan, clean directories and server command`.
+- [x] **Step 1: failing tests:** `abbaOfThree` → A-1, B-1, B-2, A-2, A-3, B-3; `abbaOfFour` → A-1, B-1, B-2, A-2, A-3, B-3, B-4, A-4; `commandWithoutHyinit` (exact list equality); `commandWithHyinitAndEarlyMods`; `prepareCopiesWorldAndModsWithoutTouchingTheOriginal`; `prepareOnAnExistingDirectoryFails`; `missingJarFailsNamingThePath`; `hyinitWithoutServerNextToItFails`.
+- [x] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS.
+- [x] **Step 5:** commit `feat(execution): ABBA plan, clean directories and server command`.
 
-### Task 8: Server process (tested with a fake server)
+### Task 8: Server process (tested with a fake server) (done)
 
 **Files:**
 - Create: `orchestrator/.../execution/{ServerProcess,RunFailedException}.java`
@@ -240,13 +253,13 @@ Behavior: polls every 500 ms.
 
 `FakeServer.main` behaves according to `args[0]`: `write <json>` (atomic write in the working directory, exit 0), `fail` (exit 3), `hang`, and `child-hang` (starts a sleeping child and hangs too).
 
-- [ ] **Step 1: failing tests:** `normalResult`; `missingResultAbortsWithTheLogPath` (the message contains `server.log` and `code 3`); `timeoutKillsTheProcess` (with a 2 s limit, the process is no longer alive); `closeKillsTheProcessAndItsChildren` (with `child-hang`, no descendant is alive).
-- [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*ServerProcessTest'`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS.
-- [ ] **Step 5:** commit `feat(execution): launch, await and stop the server without leaving orphans`.
+- [x] **Step 1: failing tests:** `normalResult`; `missingResultAbortsWithTheLogPath` (the message contains `server.log` and `code 3`); `timeoutKillsTheProcess` (with a 2 s limit, the process is no longer alive); `closeKillsTheProcessAndItsChildren` (with `child-hang`, no descendant is alive).
+- [x] **Step 2:** `./gradlew :orchestrator:test --tests '*ServerProcessTest'`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS.
+- [x] **Step 5:** commit `feat(execution): launch, await and stop the server without leaving orphans`.
 
-### Task 9: Machine conditions and noise warnings
+### Task 9: Machine conditions and noise warnings (done)
 
 **Files:**
 - Create: `orchestrator/.../machine/{MachineReader,MachineSampler,NoiseWarnings}.java` and `docs/machine-guide.md`
@@ -280,113 +293,90 @@ Warnings [proposal, with this exact text]:
 
 `docs/machine-guide.md` explains: plug in the charger; run `sudo cpupower frequency-set -g performance` (package `cpupower` on CachyOS); close heavy programs; do not use the PC during the test; and copy each server version (`Server/` and `Assets.zip`) to its own folder, for example `~/hytale-servers/0.7.7/`, so the launcher cannot update it in the middle of a comparison (decision 0002, Q13). The task also updates `comparisons/example.json` to use that folder.
 
-- [ ] **Step 1: failing tests** (fake `/sys` and `/proc` trees in `@TempDir`): `readsModelAndGovernor`; `meanFrequencyInMhz` (2,000,000 and 3,000,000 kHz → 2500.0); `missingFilesDoNotFail`; `onBatteryWarns`; `powersaveGovernorWarns`; `sustainedThrottlingWarns` (12 samples below base → warning; 9 → none).
-- [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*machine*'`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS. Also, the user runs a temporary `main` on the laptop with the real `/sys` and `/proc` and checks that the values make sense.
-- [ ] **Step 5:** commit `feat(machine): machine conditions and noise warnings`.
+- [x] **Step 1: failing tests** (fake `/sys` and `/proc` trees in `@TempDir`): `readsModelAndGovernor`; `meanFrequencyInMhz` (2,000,000 and 3,000,000 kHz → 2500.0); `missingFilesDoNotFail`; `onBatteryWarns`; `powersaveGovernorWarns`; `sustainedThrottlingWarns` (12 samples below base → warning; 9 → none).
+- [x] **Step 2:** `./gradlew :orchestrator:test --tests '*machine*'`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** run again. Expected: PASS. Also (moved to Task 11, piece (c), step 3), the user runs a temporary `main` on the laptop with the real `/sys` and `/proc` and checks that the values make sense.
+- [x] **Step 5:** commit `feat(machine): machine conditions and noise warnings`.
 
-### Task 10: `bench` command end to end (with the fake server)
+### Task 10: `bench` command end to end (with the fake server) (done)
 
-**Files:**
-- Create: `orchestrator/.../{Main,CliArguments,Command,QuickRunner,CommandFactory}.java`
-- Test: `.../{CliArgumentsTest,QuickRunnerTest}.java`
+**Files:** `orchestrator/.../{Main,CliArguments,Command,QuickRunner,CommandFactory}.java`; tests `.../{CliArgumentsTest,QuickRunnerTest}.java`.
 
-**Interfaces (produces):**
+**Interfaces (as built):**
 ```java
-public sealed interface Command permits Command.Quick, Command.Compare, Command.PrepareWorld {
+public sealed interface Command permits Command.Quick, Command.Compare, Command.PrepareWorld {   // PrepareWorld added in Task 11
     record Quick(Path scenario, Path comparison, Path agentJar) implements Command {}
-    record Compare(Path resultsDir) implements Command {}
-    record PrepareWorld(Path scenario, Path comparison, Path agentJar, Path output) implements Command {} }   // implemented in Task 11
+    record Compare(Path resultsDir) implements Command {} }
 public final class CliArguments { static Command parse(String[] args) throws IllegalArgumentException; }
 @FunctionalInterface public interface CommandFactory { List<String> build(Configuration c, Path runDir, int port); }
-public final class QuickRunner { QuickRunner(Path resultsRoot, CommandFactory f, Function<Path, MachineReader> reader);
-    Path run(Scenario s, Comparison c, Path agentJar) throws RunFailedException, IOException; }   // returns the report directory
+public final class QuickRunner { QuickRunner(Path resultsRoot, CommandFactory f, MachineReader machine);
+    Path run(Scenario s, Comparison c, Path agentJar) throws RunFailedException, IOException;   // returns the comparison's directory
+    void stop();                                                                              // Ctrl+C: kills the active server, starts no more
+    static Path compare(Path resultsDir) throws RunFailedException, IOException, InvalidFormatException; }   // bench compare
 ```
-Usage: `bench quick <name|path> --comparison <file> [--agent <jar>]` and `bench compare <dir>`. A name is looked up as `scenarios/<name>.json`. `--agent` defaults to `agent/build/libs/benchmark-agent.jar`.
+Usage: `bench quick <name|path> --comparison <file> [--agent <jar>]` and `bench compare <dir>`. An argument ending in `.json` is a path; anything else is a name under `scenarios/`. `--agent` defaults to `agent/build/libs/benchmark-agent.jar`.
 
-For each run of the ABBA plan:
-1. find a free UDP port (`DatagramSocket(0)`);
-2. prepare the directory;
-3. start the sampler;
-4. launch, await the result and close;
-5. save `conditions.json`;
-6. delete `universe/` and `mods/` if all went well (they are kept on failure).
+Each run of the ABBA plan: free UDP port, prepare the directory, start the sampler, launch, await and close, save `conditions.json`, check `result.json`, delete `universe/` and `mods/` (kept on failure). The reference world and the agent JAR are checked before any server starts. The results root is made absolute, because each server runs inside its run directory. At the end, `compare` writes `report.md`; it reads the scenario from `A-1/benchmark-agent.json` and refuses a directory with a missing run. If a run fails, nothing else runs and there is no report. Each run's limit is `warmupSeconds + measurementSeconds + 120 s`. Bootstrap: 10,000 resamples, 95 %, seed 42.
 
-At the end: compare and write `report.md`. The results directory is `results/<yyyy-MM-dd_HHmmss>-<scenario>/`. If a run fails, it aborts with no report, shows the message and does not run the remaining runs.
-
-`Main` registers a shutdown hook that closes the active `ServerProcess`. Each run's limit is `warmupSeconds + measurementSeconds + 120 s`.
-
-- [ ] **Step 1: failing tests.**
-  - `CliArgumentsTest`: `parsesQuick`, `missingComparisonShowsUsage`, `nameIsResolvedInScenarios`.
-  - `QuickRunnerTest`, with `FakeServer` through `CommandFactory` and `-cp`: `endToEndProducesAReport` (6 directories with `result.json` and `conditions.json`, ABBA order, `report.md` contains `## Summary`); `aFailedRunAbortsWithoutAReport` (B-2 fails; the message contains `B-2` and `server.log`; neither `report.md` nor `A-2` exists); `resultWithAnErrorAborts` (the message contains the error text); `compareRegeneratesTheReport`.
-- [ ] **Step 2:** `./gradlew :orchestrator:test`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** run again. Expected: PASS. Also, manual check: `./gradlew :orchestrator:installDist`, start a run with `FakeServer hang`, press Ctrl+C and check that `pgrep -f FakeServer` returns nothing.
-- [ ] **Step 5:** commit `feat(cli): bench quick and bench compare end to end`.
+- [x] Tests (17 + `relativeResultsRootStillGivesAbsolutePaths`, found during the manual check), implemented, passing; committed.
+- [x] Ctrl+C simulated with a fake server JAR (no server left). The check with the real server is part of Task 11, Step 5.
 
 ### Task 11: Agent, tick measurement and minimal plugin (`idle` scenario)
 
-**Files:**
-- Create: `agent/src/main/java/io/github/tomichalleng/benchmark/agent/{TickSamples,TickWindow,TickSummary,TickSource,HytaleTickSource,TickSourceUnavailableException,ResultWriter,AgentConfig,Scheduler,AgentFlow,AgentPlugin}.java`, `agent/src/main/resources/manifest.json`, `scenarios/idle.json` and `comparisons/noise.example.json`
-- Modify: the orchestrator, adding `WorldPreparer.java` for `bench prepare-world`; `format`'s `Scenario`, adding the field `Map<String, Object> worldSettings` (written as-is into the world's `config.json`), and `JsonFormatTest`
-- Test: `agent/src/test/java/io/github/tomichalleng/benchmark/agent/{TickWindowTest,TickSummaryTest,ResultWriterTest,AgentConfigTest,AgentFlowTest}.java`
+Split into three pieces, each reviewed on its own.
 
-**Interfaces:**
-- Consumes: decision 0002 (Q1, Q3, Q4, Q5, Q8); `JsonFormat`; `Percentiles`.
-- Produces:
+**Piece (a), done: the agent's pure classes.** `agent/.../{TickSamples,TickWindow,TickSummary,TickSource,TickSourceUnavailableException,ResultWriter,AgentConfig,Scheduler,AgentFlow}.java`, with `{TickWindowTest,TickSummaryTest,ResultWriterTest,AgentConfigTest,AgentFlowTest}`.
 ```java
-public record TickSamples(long[] timestampsNanos, long[] durationsNanos) {}
-public final class TickWindow { static long[] select(TickSamples s, long startNanos, long endNanos); }   // durations whose timestamp is in [start, end]
+public record TickSamples(long[] timestampsNanos, long[] durationsNanos) {}   // same length
+public final class TickWindow { static long[] select(TickSamples s, long startNanos, long endNanos); }   // timestamps in [start, end]
 public final class TickSummary { static List<Metric> metrics(long[] durationsNanos, double budgetMs); }
 public interface TickSource { TickSamples read() throws TickSourceUnavailableException; }
-public final class HytaleTickSource implements TickSource { }   // World.getBufferedTickLengthMetricSet(), period index 2, read on the world thread
-public final class ResultWriter { static void writeAtomically(Path target, RunResult r) throws IOException; }   // .tmp + ATOMIC_MOVE
-public record AgentConfig(RunConfig run) { static Optional<AgentConfig> fromSystemProperty(); }   // -Dbenchmark.config; if missing, the plugin does nothing
+public final class ResultWriter { static void writeAtomically(Path target, RunResult r) throws IOException; }
+public record AgentConfig(RunConfig run) { static Optional<AgentConfig> fromSystemProperty() throws IOException; }
 public interface Scheduler { long nowNanos(); void after(Duration delay, Runnable task); }
-public final class AgentFlow { AgentFlow(AgentConfig c, TickSource t, Runnable shutdown, Scheduler s); void onServerBooted(); }
+public final class AgentFlow { AgentFlow(AgentConfig c, TickSource t, Runnable shutdown, Scheduler s, String hytaleVersion);
+    void onServerBooted(); }
 ```
-`TickSummary` produces, in group `Tick`: `tick_mean_ms`, `tick_p50_ms`, `tick_p95_ms`, `tick_p99_ms` and `tick_max_ms` (ms, `LOWER_IS_BETTER`); `ticks_over_budget` (ticks, `LOWER_IS_BETTER`); and `ticks_measured` (ticks, `HIGHER_IS_BETTER`).
+`TickSummary`, group `Tick`: `tick_mean_ms`, `tick_p50_ms`, `tick_p95_ms`, `tick_p99_ms`, `tick_max_ms` (ms, lower is better); `ticks_over_budget` (strictly over the budget) and `ticks_measured` (higher is better). `AgentFlow`: more than 290 s of measurement is an error at once; otherwise warm-up, window, read, write, shut down. Any exception or an empty window gives a result with an `error`, and the server is always shut down. In `prepare` mode it writes a result with no metrics and no error and shuts down (the orchestrator waits for `result.json`).
 
-`AgentFlow`:
-1. if `measurementSeconds > 290`, writes a result with an error (the server keeps only 5 minutes of ticks) and shuts down;
-2. after `warmupSeconds`, records the window start;
-3. after `measurementSeconds`, records the window end, reads the tick source and selects the window;
-4. writes the result and calls `shutdown`.
+**Piece (b), done: world settings and `bench prepare-world`.**
+- `Scenario` gains `Map<String, Object> worldSettings` (decision 0004); `Seed` is not allowed in it. `JsonFormat.writeWorldConfig(long seed, Map<String, Object> settings)` writes the world's `config.json` (Jackson stays inside `:format`).
+- `Command.PrepareWorld(Path scenario, Path comparison, Path agentJar, Path output)`: `bench prepare-world <name|path> --comparison <file> --output <folder> [--agent <jar>]`.
+- `WorldPreparer(Path workRoot, CommandFactory f)`, `Path prepare(Scenario s, Configuration a, Path agentJar, Path output)`, `void stop()`: a new universe with only `worlds/default/config.json` (seed + settings), configuration A booted once in `prepare` mode in `results/<time>-prepare-<scenario>/A-1/` (limit 10 minutes), then `universe/` copied to the output. An existing output is never overwritten.
+- `MarkdownReport.generate(Scenario s, List<MetricComparison> m, List<RunRecord> r, StatisticsParameters p)`; the parameters gain `- Players: none (worlds tick in idle mode)` (decision 0002, Q10) and `- World settings: k=v, ...` in name order, or `none`.
+- Ctrl+C handling (`ActiveServer`) and folder copy/delete (`FileTrees`) are shared by `quick` and `prepare-world`.
 
-Any exception, or an empty window, produces a result with an `error` and still shuts the server down. In `prepare` mode, the agent shuts the server down as soon as it boots.
+**Piece (c): the plugin, on the user's machine.**
 
-`bench prepare-world` writes `Seed` and every entry of `worldSettings` (from the scenario) into `universe/worlds/default/config.json` (decision 0002, Q12), boots configuration A in `prepare` mode, and copies `universe/` to the output (for example, `worlds/idle`). Each scenario has its own reference world, so each one can have its own settings. Initial `worldSettings` for both plan 1 scenarios [proposal]: `{"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny", "IsSpawningNPC": false}` (`Zone1_Sunny` exists in the stable assets, `HytaleAssets/Server/Weathers/Zone1/`; if the server rejects a partial `config.json`, the fallback is to let it create the world first, then edit `config.json` and boot again).
+Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/src/main/resources/manifest.json`, `scenarios/idle.json`, `comparisons/noise.example.json`; `docs/machine-guide.md` gains the Java and disk notes below; test `SystemSchedulerTest`.
+- `HytaleTickSource` (decision 0002, Q1 and Q15): gets the world with `Universe.get().getWorld(World.DEFAULT)` and reads `getBufferedTickLengthMetricSet()` at the end of the window (the server replaces that object if the TPS changes), period index 2, on the world thread: `World` is an `Executor`, so `CompletableFuture.supplyAsync(..., world).get(10 s)`. No world, a timeout or any exception → `TickSourceUnavailableException` naming the cause.
+- `SystemScheduler implements Scheduler, AutoCloseable`: its own daemon `ScheduledExecutorService` (so the server's `HytaleServer.SCHEDULED_EXECUTOR` is never delayed by us) and `nowNanos() = System.nanoTime()`, the same clock as the tick timestamps (Q15). Test: `afterRunsTheTaskLater` with a short delay.
+- `AgentPlugin extends JavaPlugin`: in `setup()`, reads `AgentConfig`; empty → does nothing; unreadable → logs the error and shuts the server down at boot (the orchestrator then fails fast and points to `server.log`). Otherwise registers on `BootEvent` and calls `AgentFlow.onServerBooted()` with `HytaleServer.get()::shutdownServer` and `ManifestUtil.getVersion()` (`"unknown"` if null).
+- `manifest.json`: `Group`, `Name`, `Version`, `Main` and `"ServerVersion": "*"` (Q11).
+- `scenarios/idle.json` [proposal]: `mode: quick`, `referenceWorld: worlds/idle`, a fixed seed, `warmupSeconds: 30`, `measurementSeconds: 60`, `runsPerSide: 3`, `relativeThreshold: 0.05`, `worldSettings: {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny", "IsSpawningNPC": false}` (`Zone1_Sunny` exists in the stable assets; if the server rejects a partial `config.json`, the fallback is to let it create the world first, then edit `config.json` and boot again).
+- On the laptop the agent module (and its tests) only builds once `hytale.serverJar` is set in `~/.gradle/gradle.properties`.
 
-`agent/src/main/resources/manifest.json` declares `Group`, `Name`, `Version`, `Main` and `"ServerVersion": "*"` (decision 0002, Q11).
-
-The report's parameters section gains two lines: `- Players: none (worlds tick in idle mode)` for plan 1 scenarios (decision 0002, Q10), and `- World settings: ` followed by the scenario's `worldSettings` as `key=value` pairs, or `none` (decision 0004). `MarkdownReport.generate` receives the `Scenario` for this, and `expected-report.md` is updated.
-
-- [ ] **Step 1: failing tests.**
-  - `TickSummaryTest`: with 100 ticks of 1..100 ms and a budget of 33 → mean 50.5, p50 50, p95 95, p99 99, max 100, over budget 67, measured 100.
-  - `TickWindowTest`: only samples inside the window are selected; the window edges are inclusive.
-  - `ResultWriterTest`: the file exists and no `.tmp` is left behind.
-  - `AgentConfigTest`: without the property → `Optional.empty()`.
-  - `JsonFormatTest`: `readsTheContractScenario` updated with `worldSettings` (a boolean and a string).
-  - `WorldPreparerTest` (orchestrator): `writesSeedAndWorldSettingsIntoTheWorldConfig`.
-  - `AgentFlowTest`, with a fake tick source and scheduler: `normalFlowWritesAndShutsDown`; `unavailableTickSourceProducesAResultWithAnError` (the result has an `error` and `shutdown` was called); `measurementLongerThan290SecondsProducesAnError`.
-- [ ] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
-- [ ] **Step 3:** implement the pure classes first, then `AgentPlugin` and `HytaleTickSource`.
-- [ ] **Step 4:** `./gradlew :agent:test`. Expected: PASS.
-- [ ] **Step 5: first real run (the user, on the laptop).**
+- [x] Piece (a): tests, code, passing; committed.
+- [x] Piece (b): tests, code, passing; committed.
+- [ ] Piece (c), step 1: `SystemSchedulerTest` written, seen failing, approved; implement `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, the scenario and the example comparison.
+- [ ] Piece (c), step 2 (the user): copy the server to its own folder (`Server/` and `Assets.zip`, for example `~/hytale-servers/0.7.7/`; on the test laptop `~/hytale-servers` is a symlink to the large disk), set `hytale.serverJar` to that copy, then `./gradlew build`. Expected: `BUILD SUCCESSFUL` with the agent included and its tests passing.
+- [ ] Piece (c), step 3: first real run (the user, on the laptop).
   1. `./gradlew :agent:shadowJar :orchestrator:installDist`.
   2. Copy `comparisons/noise.example.json` to `comparisons/noise.local.json` with A = B = the server without mods.
-  3. `./bench prepare-world idle --comparison comparisons/noise.local.json --output worlds/idle`. Check in `server.log` that the server accepted the seed and the world settings (decision 0002, Q12).
+  3. `./bench prepare-world idle --comparison comparisons/noise.local.json --output worlds/idle`. Check in `server.log` that the server accepted the seed and the world settings (Q12).
   4. `./bench quick idle --comparison comparisons/noise.local.json`.
+  5. During one run, press Ctrl+C and check that `pgrep -f HytaleServer` returns nothing (Task 10).
+  6. Check that the report's machine conditions (CPU, governor, frequencies, temperature, AC power) make sense (Task 9, Step 4).
 
-  Expected: 6 complete runs; in the report, the `Tick` metrics give `no change` or `inconclusive`. Record the startup time and the duration of each run in `STATUS.md`.
-- [ ] **Step 6:** commit `feat(agent): tick measurement, minimal plugin and idle scenario`.
+  Expected: 6 complete runs. The `Tick` metrics should mostly give `no change` or `inconclusive`; with 3 runs per side an occasional `likely` verdict is expected noise (Task 13 measures how often). Record the boot time and the duration of each run in `STATUS.md`.
+- [ ] Piece (c), step 4: commit `feat(agent): minimal plugin and idle scenario`.
 
 ### Task 12: Focused scenario `chunks-generation`
 
 **Files:**
 - Create: `agent/src/main/java/io/github/tomichalleng/benchmark/agent/chunks/{ChunkCoord,ChunkSet,ChunkRequester,GenerationDriver,HytaleChunkRequester,ChunksGenerationScenario}.java` and `scenarios/chunks-generation.json`
-- Modify: `AgentFlow.java` (chooses the scenario by `scenario.name()`)
+- Modify: `AgentFlow.java` (chooses the scenario by `scenario.name()`; its current timer flow becomes the `idle` scenario)
 - Test: `agent/src/test/java/io/github/tomichalleng/benchmark/agent/chunks/{ChunkSetTest,GenerationDriverTest}.java`
 
 **Interfaces:**
@@ -427,7 +417,7 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [ ] **Step 1: simulation test.** For n ∈ {3, 4, 5}, coefficients of variation (CV) ∈ {1 %, 3 %, 5 %} and threshold 0.05, simulate 2,000 A/A comparisons with synthetic normal values (fixed seed). Print the table of the `IMPROVEMENT`/`REGRESSION` rate. Assertion: with n = 3 and threshold 0, the rate is 0.10 ± 0.03.
 - [ ] **Step 2:** `./gradlew :orchestrator:test --tests '*FalsePositiveRateTest' -i`. Expected: PASS, with the table in the output.
 - [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0005 the duration, the verdicts and the observed CV of each metric.
-- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Run the noise test once with it. Record in note 0005 the CV of each metric with and without the settings.
+- [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0005 the CV of each metric with and without the settings.
 - [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria: 1, the three repetitions give only `no change` or `inconclusive`; 2, about 5 minutes. If both cannot be met, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (after Task 10)
+Last updated: 2026-12-07 (Task 11, pieces a and b)
 
 ## Done
 
@@ -13,18 +13,17 @@ Last updated: 2026-12-07 (after Task 10)
 - Tasks 4 to 9: statistics, report, run plan, server command, server process, machine conditions.
 - Plan reviewed against the stable server code (decision 0002, Q10-Q14).
 - Task 10: `bench quick` and `bench compare` end to end, tested with the fake server.
+- Task 11, pieces (a) agent pure classes and (b) world settings + `bench prepare-world`.
+- Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Task 11: agent, tick measurement and minimal plugin (`idle` scenario). It also adds `Command.PrepareWorld` and its parsing (moved from Task 10).
-- Tasks 11 onwards need the user's machine for their real runs.
-- Decision 0004 (world settings in focused scenarios) is folded into Tasks 11 and 13.
+- Task 11, piece (c): `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, `scenarios/idle.json`, `comparisons/noise.example.json`; then the user's first real run (which also covers the Ctrl+C and machine-reading checks).
+- Before Task 12: decide whether `chunks-generation` saves the new chunks to disk (open question).
 
 ## Pending on the user's side
 
 - Delete the old remote branch `plan-1` on GitHub (Spanish history); the current branch is `plan-1-english`.
-- Task 9, step 4: check the machine readings on the laptop (can be done with the first real `bench` run).
-- Task 10, step 4 (Ctrl+C leaves no server behind): done together with the first real run in Task 11, since there is nothing to launch before the agent exists. Already simulated with a fake server JAR.
 
 ## Notes for the next session
 
