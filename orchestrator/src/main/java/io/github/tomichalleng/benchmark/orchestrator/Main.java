@@ -59,7 +59,8 @@ public final class Main {
     private static void quick(Command.Quick command) throws IOException, InvalidFormatException, RunFailedException {
         Scenario scenario = JsonFormat.readScenario(Files.readString(command.scenario()));
         Comparison comparison = Comparison.read(command.comparison());
-        QuickRunner runner = new QuickRunner(Path.of("results"), ServerCommand::build, MachineReader.ofThisMachine());
+        QuickRunner runner = new QuickRunner(Path.of("results"), command.workDir(), ServerCommand::build,
+                MachineReader.ofThisMachine());
         // Ctrl+C makes the JVM run its shutdown hooks before exiting: this one stops the
         // server of the current run, so no orphan server adds noise to the next test.
         Runtime.getRuntime().addShutdownHook(new Thread(runner::stop, "stop-server"));

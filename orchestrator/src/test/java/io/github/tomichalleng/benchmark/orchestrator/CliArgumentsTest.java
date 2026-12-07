@@ -16,8 +16,10 @@ class CliArgumentsTest {
 
     @Test
     void parsesQuick() {
-        Command command = parse("quick", "my/idle.json", "--comparison", "c.json", "--agent", "a.jar");
-        assertEquals(new Command.Quick(Path.of("my/idle.json"), Path.of("c.json"), Path.of("a.jar")), command);
+        Command command = parse("quick", "my/idle.json", "--comparison", "c.json", "--agent", "a.jar",
+                "--work-dir", "/tmp/w");
+        assertEquals(new Command.Quick(Path.of("my/idle.json"), Path.of("c.json"), Path.of("a.jar"), Path.of("/tmp/w")),
+                command);
     }
 
     @Test
@@ -30,6 +32,13 @@ class CliArgumentsTest {
     void agentDefaultsToTheGradleBuild() {
         var command = (Command.Quick) parse("quick", "idle", "--comparison", "c.json");
         assertEquals(Path.of("agent/build/libs/benchmark-agent.jar"), command.agentJar());
+    }
+
+    @Test
+    void workDirDefaultsToSharedMemory() {
+        // /dev/shm is tmpfs on any Linux (decision 0005).
+        var command = (Command.Quick) parse("quick", "idle", "--comparison", "c.json");
+        assertEquals(Path.of("/dev/shm/benchmark-hytale"), command.workDir());
     }
 
     @Test

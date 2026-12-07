@@ -45,6 +45,8 @@ class QuickRunnerTest {
     Path temp;
 
     private Path resultsRoot;
+    /** Where the runs happen; the fake mount table says it is tmpfs (decision 0005). */
+    private Path workRoot;
     private Path referenceWorld;
     private Path agentJar;
     private Comparison comparison;
@@ -56,6 +58,7 @@ class QuickRunnerTest {
     @BeforeEach
     void createInputs() throws IOException {
         resultsRoot = temp.resolve("results");
+        workRoot = temp.resolve("work");
         referenceWorld = temp.resolve("worlds/idle");
         Files.createDirectories(referenceWorld.resolve("worlds/default"));
         Files.writeString(referenceWorld.resolve("worlds/default/config.json"), "{\"Seed\": 1}"); // the scenario's seed
@@ -65,6 +68,25 @@ class QuickRunnerTest {
         Files.createDirectories(temp.resolve("proc"));
         Files.writeString(temp.resolve("proc/cpuinfo"), "model name\t: Fake CPU\n");
         machine = new MachineReader(temp.resolve("sys"), temp.resolve("proc"));
+        mountWorkRootAs("tmpfs");
+    }
+
+    /** Writes a fake /proc/self/mountinfo where the work root is a file system of this type. */
+    private void mountWorkRootAs(String type) throws IOException {
+        Files.createDirectories(temp.resolve("proc/self"));
+        Files.writeString(temp.resolve("proc/self/mountinfo"),
+                "22 1 259:2 / / rw shared:1 - ext4 /dev/sda1 rw\n"
+                + "30 22 0:27 / " + workRoot + " rw shared:5 - " + type + " " + type + " rw\n");
+    }
+
+    /** True if the work root holds nothing: no world copies are left in RAM. */
+    private boolean workRootIsEmpty() throws IOException {
+        if (!Files.exists(workRoot)) {
+            return true;
+        }
+        try (Stream<Path> entries = Files.list(workRoot)) {
+            return entries.findAny().isEmpty();
+        }
     }
 
     /** The fake server ignores these paths, so the files do not need to exist. */
@@ -96,7 +118,7 @@ class QuickRunnerTest {
             List<String> args = special.getOrDefault(run, List.of("write", result(run, null)));
             return FakeServer.command(args.toArray(String[]::new));
         };
-        return new QuickRunner(resultsRoot, fakeServers, machine);
+        return new QuickRunner(resultsRoot, workRoot, fakeServers, machine);
     }
 
     /** The only folder inside results/: each test makes a single comparison. */
@@ -132,6 +154,48 @@ class QuickRunnerTest {
         assertTrue(report.contains("tick_p95_ms"), report);
     }
 
+    // ---------- runs happen on tmpfs (decision 0005) ----------
+
+    @Test
+    void runsHappenInTheWorkRootAndOnlyTheirResultsAreKept() throws Exception {
+        List<Path> runDirs = new CopyOnWriteArrayList<>();
+        CommandFactory recording = (configuration, runDir, port) -> {
+            runDirs.add(runDir);
+            return FakeServer.command("write", result(runDir.getFileName().toString(), null));
+        };
+
+        Path dir = new QuickRunner(resultsRoot, workRoot, recording, machine)
+                .run(scenario(referenceWorld), comparison, agentJar);
+
+        runDirs.forEach(runDir -> assertTrue(runDir.startsWith(workRoot), runDir.toString()));
+        for (String run : ABBA_OF_THREE) {
+            for (String kept : List.of("result.json", "conditions.json", "benchmark-agent.json", "server.log")) {
+                assertTrue(Files.isRegularFile(dir.resolve(run).resolve(kept)), run + ": " + kept);
+            }
+        }
+        assertTrue(workRootIsEmpty());
+    }
+
+    @Test
+    void aFailedRunLeavesNothingInTheWorkRoot() throws Exception {
+        assertThrows(RunFailedException.class,
+                () -> runner(Map.of("B-2", List.of("fail"))).run(scenario(referenceWorld), comparison, agentJar));
+
+        assertTrue(Files.isDirectory(theResultsDirectory().resolve("B-2/universe")), "copied whole for diagnosis");
+        assertTrue(workRootIsEmpty());
+    }
+
+    @Test
+    void aWorkRootNotOnTmpfsWarnsInEveryRun() throws Exception {
+        mountWorkRootAs("ext4");
+
+        Path dir = runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar);
+
+        var conditions = JsonFormat.readConditions(Files.readString(dir.resolve("A-1/conditions.json")));
+        assertTrue(conditions.warnings().contains("run directory is not on tmpfs (ext4): disk timing adds noise"),
+                conditions.warnings().toString());
+    }
+
     @Test
     void theComparisonIsSavedWithTheResults() throws Exception {
         // Weeks later, the results must still say what A and B were.
@@ -157,13 +221,15 @@ class QuickRunnerTest {
             return FakeServer.command("write", result(runDir.getFileName().toString(), null));
         };
 
-        new QuickRunner(relativeRoot, recording, machine).run(scenario(referenceWorld), comparison, agentJar);
+        Path dir = new QuickRunner(relativeRoot, workRoot, recording, machine)
+                .run(scenario(referenceWorld), comparison, agentJar);
 
         assertEquals(6, runDirs.size());
         for (Path runDir : runDirs) {
             assertTrue(runDir.isAbsolute(), runDir.toString());
         }
-        RunConfig config = JsonFormat.readRunConfig(Files.readString(runDirs.get(0).resolve("benchmark-agent.json")));
+        // The work copy is gone by now; the agent's configuration is kept with the results.
+        RunConfig config = JsonFormat.readRunConfig(Files.readString(dir.resolve("A-1/benchmark-agent.json")));
         assertTrue(Path.of(config.output()).isAbsolute(), config.output());
     }
 
@@ -315,6 +381,23 @@ class QuickRunnerTest {
             var e = assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS));
             assertInstanceOf(RunFailedException.class, e.getCause());
             assertEquals(List.of("A-1"), started);
+        } finally {
+            background.shutdownNow();
+        }
+    }
+
+    @Test
+    void stopLeavesNothingInTheWorkRoot() throws Exception {
+        QuickRunner runner = runner(Map.of("A-1", List.of("hang")));
+        ExecutorService background = Executors.newSingleThreadExecutor();
+        try {
+            Future<Path> running = background.submit(() -> runner.run(scenario(referenceWorld), comparison, agentJar));
+            waitForFakeServers();
+
+            runner.stop();
+
+            assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS));
+            assertTrue(workRootIsEmpty());
         } finally {
             background.shutdownNow();
         }

@@ -11,12 +11,15 @@ import java.util.Set;
 public final class CliArguments {
 
     public static final String USAGE = """
-            usage: bench quick <scenario name or .json file> --comparison <file> [--agent <jar>]
+            usage: bench quick <scenario name or .json file> --comparison <file> [--agent <jar>] [--work-dir <tmpfs folder>]
                    bench compare <results directory>
                    bench prepare-world <scenario name or .json file> --comparison <file> --output <folder> [--agent <jar>]""";
 
     /** Where Gradle leaves the agent JAR ({@code ./gradlew :agent:shadowJar}). */
     static final Path DEFAULT_AGENT_JAR = Path.of("agent/build/libs/benchmark-agent.jar");
+
+    /** Where the runs happen by default: /dev/shm is tmpfs on any Linux (decision 0005). */
+    static final Path DEFAULT_WORK_DIR = Path.of("/dev/shm/benchmark-hytale");
 
     private static final Path SCENARIOS = Path.of("scenarios");
 
@@ -42,14 +45,16 @@ public final class CliArguments {
 
     private static Command parseQuick(List<String> args) {
         Map<String, String> options = new HashMap<>();
-        List<String> positional = split(args, Set.of("--comparison", "--agent"), options);
+        List<String> positional = split(args, Set.of("--comparison", "--agent", "--work-dir"), options);
         if (positional.size() != 1) {
             throw usage("bench quick needs exactly one scenario (got " + positional.size() + ")");
         }
         if (!options.containsKey("--comparison")) {
             throw usage("missing --comparison");
         }
-        return new Command.Quick(scenarioPath(positional.get(0)), Path.of(options.get("--comparison")), agentJar(options));
+        Path workDir = options.containsKey("--work-dir") ? Path.of(options.get("--work-dir")) : DEFAULT_WORK_DIR;
+        return new Command.Quick(scenarioPath(positional.get(0)), Path.of(options.get("--comparison")), agentJar(options),
+                workDir);
     }
 
     private static Path agentJar(Map<String, String> options) {

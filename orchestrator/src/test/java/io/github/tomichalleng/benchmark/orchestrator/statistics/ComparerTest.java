@@ -97,6 +97,15 @@ class ComparerTest {
     }
 
     @Test
+    void aMetricRepeatedInOneRunFails() {
+        List<RunRecord> runs = threeAndThree();
+        runs.set(0, run("A", 1, p95(10), p95(10.5)));
+        var e = assertThrows(IllegalArgumentException.class, () -> COMPARER.compare(runs));
+        assertTrue(e.getMessage().contains("tick_p95_ms"), e.getMessage());
+        assertTrue(e.getMessage().contains("A-1"), e.getMessage());
+    }
+
+    @Test
     void differentDirectionFails() {
         List<RunRecord> runs = threeAndThree();
         runs.set(1, run("B", 1, new Metric("tick_p95_ms", "Tick", "ms", HIGHER_IS_BETTER, 20)));

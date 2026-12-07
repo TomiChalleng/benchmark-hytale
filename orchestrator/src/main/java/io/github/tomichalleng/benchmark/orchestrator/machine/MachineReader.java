@@ -1,6 +1,7 @@
 package io.github.tomichalleng.benchmark.orchestrator.machine;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -96,6 +97,35 @@ public final class MachineReader {
             found = true;
         }
         return found ? OptionalLong.of(total) : OptionalLong.empty();
+    }
+
+    /**
+     * The type of the file system that holds {@code path} (for example {@code tmpfs}), from
+     * {@code /proc/self/mountinfo}: the mount point that contains it and is the longest wins.
+     */
+    public Optional<String> fileSystemType(Path path) {
+        Path target = path.toAbsolutePath().normalize();
+        Path bestMount = null;
+        String bestType = null;
+        try (Stream<String> lines = Files.lines(proc.resolve("self/mountinfo"))) {
+            for (String line : (Iterable<String>) lines::iterator) {
+                int separator = line.indexOf(" - ");
+                String[] fields = line.substring(0, Math.max(separator, 0)).split(" ");
+                if (separator < 0 || fields.length < 5) {
+                    continue;
+                }
+                // Spaces and other characters in mount points are written as octal escapes, like \040.
+                Path mount = Path.of(fields[4].replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\"));
+                String type = line.substring(separator + 3).split(" ")[0];
+                if (target.startsWith(mount) && (bestMount == null || mount.getNameCount() >= bestMount.getNameCount())) {
+                    bestMount = mount;
+                    bestType = type;
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(bestType);
     }
 
     /** Whether a mains supply is online; empty if the machine has no mains entry (for example, a desktop). */

@@ -48,5 +48,7 @@
 - Runs per side: 3
 - Relative threshold: 5.0 %
 - Bootstrap: 10000 resamples, 95 % confidence, seed 42
+- Scenario: warm-up 15 s, measurement 120 s, seed 1, reference world worlds/chunks-generation
+- Scenario parameters: centerX=200.5, inFlight=8, radius=8
 - Players: none (worlds tick in idle mode)
 - World settings: ForcedWeather=Zone1_Sunny, IsGameTimePaused=true, IsSpawningNPC=false

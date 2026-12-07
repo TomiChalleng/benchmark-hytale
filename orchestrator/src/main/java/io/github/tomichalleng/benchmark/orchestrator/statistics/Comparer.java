@@ -4,9 +4,11 @@ import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.Percentiles;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Compares the runs of A with the runs of B, metric by metric.
@@ -89,7 +91,12 @@ public final class Comparer {
     private static Map<String, Metric> firstOccurrenceOfEachMetric(List<RunRecord> runs) {
         Map<String, Metric> first = new LinkedHashMap<>();
         for (RunRecord run : runs) {
+            Set<String> inThisRun = new HashSet<>();
             for (Metric metric : run.result().metrics()) {
+                if (!inThisRun.add(metric.name())) {
+                    throw new IllegalArgumentException("metric " + metric.name() + " appears more than once in run "
+                            + run.name());
+                }
                 Metric seen = first.putIfAbsent(metric.name(), metric);
                 if (seen != null && seen.direction() != metric.direction()) {
                     throw new IllegalArgumentException("metric " + metric.name()

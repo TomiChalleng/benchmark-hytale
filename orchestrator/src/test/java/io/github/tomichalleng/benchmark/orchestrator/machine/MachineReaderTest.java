@@ -82,6 +82,25 @@ class MachineReaderTest {
     }
 
     @Test
+    void fileSystemTypeComesFromTheMountTable() throws Exception {
+        // Format of /proc/self/mountinfo: the mount point is the 5th field, the type follows " - ".
+        FakeSystem system = new FakeSystem(temp).write(temp.resolve("proc"), "self/mountinfo", """
+                22 1 259:2 / / rw,relatime shared:1 - btrfs /dev/nvme1n1p2 rw
+                30 22 0:27 / /dev/shm rw,nosuid,nodev shared:5 - tmpfs tmpfs rw
+                41 22 259:5 / /mnt/ubuntu rw,noatime shared:30 - ext4 /dev/nvme0n1p2 rw
+                """);
+        MachineReader reader = system.reader();
+        assertEquals(Optional.of("tmpfs"), reader.fileSystemType(Path.of("/dev/shm/benchmark-hytale/A-1")));
+        assertEquals(Optional.of("ext4"), reader.fileSystemType(Path.of("/mnt/ubuntu/dev/benchmark-hytale")));
+        assertEquals(Optional.of("btrfs"), reader.fileSystemType(Path.of("/home/tomi")));
+    }
+
+    @Test
+    void unknownMountTableGivesNoFileSystemType() throws Exception {
+        assertEquals(Optional.empty(), new FakeSystem(temp).reader().fileSystemType(Path.of("/dev/shm")));
+    }
+
+    @Test
     void missingFilesDoNotFail() throws Exception {
         // For example, a desktop PC has no power supply entries, and a VM may have no sensors.
         MachineReader reader = new FakeSystem(temp).reader();

@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 class MarkdownReportTest {
 
     private static final Scenario SCENARIO = new Scenario("chunks-generation", "quick", "worlds/chunks-generation",
-            1L, 15, 120, 3, 0.05, Map.of(),
+            1L, 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0, "centerX", 200.5),
             Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false));
 
     private static final ComparisonSpec CONFIGURATIONS = new ComparisonSpec(
@@ -103,6 +103,13 @@ class MarkdownReportTest {
         List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
         String withoutWarnings = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, cleanRuns, PARAMETERS);
         assertFalse(withoutWarnings.contains("## Warnings"));
+    }
+
+    @Test
+    void noScenarioParametersSaysNone() {
+        var idle = new Scenario("idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of());
+        String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+        assertTrue(report.contains("- Scenario parameters: none\n"), report);
     }
 
     @Test

@@ -16,13 +16,15 @@ public sealed interface Command permits Command.Quick, Command.Compare, Command.
      * @param scenario   the scenario file
      * @param comparison the comparison file (configurations A and B)
      * @param agentJar   the agent JAR installed in every run
+     * @param workDir    where the runs happen; tmpfs, so no disk adds noise (decision 0005)
      */
-    record Quick(Path scenario, Path comparison, Path agentJar) implements Command {
+    record Quick(Path scenario, Path comparison, Path agentJar, Path workDir) implements Command {
 
         public Quick {
             Objects.requireNonNull(scenario, "scenario");
             Objects.requireNonNull(comparison, "comparison");
             Objects.requireNonNull(agentJar, "agentJar");
+            Objects.requireNonNull(workDir, "workDir");
         }
     }
 

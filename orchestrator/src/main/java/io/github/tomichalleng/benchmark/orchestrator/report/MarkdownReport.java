@@ -135,9 +135,24 @@ public final class MarkdownReport {
         out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
         out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
                 p.resamples(), 100 * p.level(), p.seed()));
+        out.append("- Scenario: warm-up ").append(scenario.warmupSeconds()).append(" s, measurement ")
+                .append(scenario.measurementSeconds()).append(" s, seed ").append(scenario.seed())
+                .append(", reference world ").append(scenario.referenceWorld()).append('\n');
+        out.append("- Scenario parameters: ").append(scenarioParameters(scenario)).append('\n');
         // Plan 1 scenarios have no players; with players the world ticks differently (decision 0002, Q10).
         out.append("- Players: none (worlds tick in idle mode)\n");
         out.append("- World settings: ").append(worldSettings(scenario)).append('\n');
+    }
+
+    /** "inFlight=8, radius=8", in name order; whole numbers without decimals; "none" if there are none. */
+    private static String scenarioParameters(Scenario scenario) {
+        if (scenario.parameters().isEmpty()) {
+            return "none";
+        }
+        List<String> pairs = new ArrayList<>();
+        new TreeMap<>(scenario.parameters()).forEach((key, value) -> pairs.add(key + "="
+                + (value == Math.rint(value) ? String.valueOf(value.longValue()) : String.valueOf(value))));
+        return String.join(", ", pairs);
     }
 
     /** "ForcedWeather=Zone1_Sunny, IsGameTimePaused=true", in name order; "none" if there are none. */

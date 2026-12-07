@@ -42,6 +42,7 @@ import java.util.List;
  * <pre>
  * results/2026-12-07_101500-idle/
  *   A-1/   result.json, conditions.json, server.log, benchmark-agent.json
+ *          (the run itself happens in the work folder, on tmpfs, and is deleted afterwards)
  *   B-1/   ...
  *   comparison.json   what A and B were
  *   report.md
@@ -65,21 +66,30 @@ public final class QuickRunner {
     private static final String REPORT = "report.md";
     private static final String COMPARISON = "comparison.json";
 
+    /** What is kept of a run that went well; the world and mods copies are dropped. */
+    private static final List<String> KEPT_FILES =
+            List.of("result.json", CONDITIONS, RunDirectory.AGENT_CONFIG_NAME, "server.log");
+
     private final Path resultsRoot;
+    private final Path workRoot;
     private final CommandFactory commands;
     private final MachineReader machine;
 
     private final ActiveServer server = new ActiveServer();
+    /** The work folder of the comparison in progress; stop() deletes it. Read by another thread. */
+    private volatile Path workDir;
 
     /**
      * @param resultsRoot where each comparison gets its own directory, for example {@code results}
+     * @param workRoot    where the runs happen, on tmpfs (decision 0005); only the results are kept
      * @param commands    builds the command that starts each server
      * @param machine     reads the machine conditions during each run
      */
-    public QuickRunner(Path resultsRoot, CommandFactory commands, MachineReader machine) {
+    public QuickRunner(Path resultsRoot, Path workRoot, CommandFactory commands, MachineReader machine) {
         // Absolute, because each server runs inside its own run directory: a relative
         // path in its command line would be resolved from there and point elsewhere.
         this.resultsRoot = resultsRoot.toAbsolutePath().normalize();
+        this.workRoot = workRoot.toAbsolutePath().normalize();
         this.commands = commands;
         this.machine = machine;
     }
@@ -123,15 +133,23 @@ public final class QuickRunner {
         Files.writeString(dir.resolve(COMPARISON), JsonFormat.write(spec(comparison)));
         Duration limit = Duration.ofSeconds(scenario.warmupSeconds() + scenario.measurementSeconds())
                 .plus(BOOT_AND_SHUTDOWN);
+        String fileSystem = machine.fileSystemType(workRoot).orElse("unknown");
+        String noTmpfsWarning = fileSystem.equals("tmpfs") ? null
+                : "run directory is not on tmpfs (" + fileSystem + "): disk timing adds noise";
 
-        List<PlannedRun> plan = RunPlan.abba(scenario.runsPerSide());
-        for (int i = 0; i < plan.size(); i++) {
-            PlannedRun run = plan.get(i);
-            Configuration configuration = comparison.side(run.side());
-            System.out.printf("Run %d/%d: %s (%s)%n", i + 1, plan.size(), run.name(), configuration.name());
-            Instant start = Instant.now();
-            execute(dir, run, configuration, world, agentJar, scenario, limit);
-            System.out.printf("  done in %d s%n", Duration.between(start, Instant.now()).toSeconds());
+        workDir = workRoot.resolve(dir.getFileName().toString());
+        try {
+            List<PlannedRun> plan = RunPlan.abba(scenario.runsPerSide());
+            for (int i = 0; i < plan.size(); i++) {
+                PlannedRun run = plan.get(i);
+                Configuration configuration = comparison.side(run.side());
+                System.out.printf("Run %d/%d: %s (%s)%n", i + 1, plan.size(), run.name(), configuration.name());
+                Instant start = Instant.now();
+                execute(dir, run, configuration, world, agentJar, scenario, limit, noTmpfsWarning);
+                System.out.printf("  done in %d s%n", Duration.between(start, Instant.now()).toSeconds());
+            }
+        } finally {
+            deleteIfPresent(workDir); // nothing stays in RAM, whatever happened
         }
 
         try {
@@ -149,6 +167,14 @@ public final class QuickRunner {
      */
     public void stop() {
         server.stop();
+        Path work = workDir;
+        if (work != null) {
+            try {
+                deleteIfPresent(work);
+            } catch (IOException | RuntimeException e) {
+                System.err.println("could not delete the work copy " + work + ": " + e);
+            }
+        }
     }
 
     /**
@@ -195,28 +221,67 @@ public final class QuickRunner {
 
     // ---------- one run ----------
 
+    /**
+     * One run, in the work folder. Afterwards only its results are kept in {@code dir}; if
+     * it fails, the whole run directory is copied there for diagnosis. Either way the work
+     * copy is deleted.
+     */
     private void execute(Path dir, PlannedRun run, Configuration configuration, Path world, Path agentJar,
-            Scenario scenario, Duration limit) throws IOException, RunFailedException {
-        int port = freeUdpPort();
-        Path runDir = RunDirectory.prepare(dir, run, configuration, world, agentJar, scenario, "measure");
-        List<String> command = commands.build(configuration, runDir, port);
+            Scenario scenario, Duration limit, String extraWarning) throws IOException, RunFailedException {
+        Path runDir = RunDirectory.prepare(workDir, run, configuration, world, agentJar, scenario, "measure");
+        Path kept = dir.resolve(run.name());
+        try {
+            List<String> command = commands.build(configuration, runDir, freeUdpPort());
+            MachineConditions conditions;
+            // Resources are closed in reverse order: first the server, then the sampler.
+            try (MachineSampler sampler = MachineSampler.start(machine, SAMPLE_PERIOD);
+                    ServerProcess process = server.launch(command, runDir)) {
+                process.awaitResult(limit);
+                conditions = withWarning(sampler.finish(), extraWarning);
+            } finally {
+                server.finished();
+            }
+            Files.writeString(runDir.resolve(CONDITIONS), JsonFormat.write(conditions));
 
-        MachineConditions conditions;
-        // Resources are closed in reverse order: first the server, then the sampler.
-        try (MachineSampler sampler = MachineSampler.start(machine, SAMPLE_PERIOD);
-                ServerProcess process = server.launch(command, runDir)) {
-            process.awaitResult(limit);
-            conditions = sampler.finish();
+            Files.createDirectory(kept);
+            for (String file : KEPT_FILES) {
+                Files.copy(runDir.resolve(file), kept.resolve(file));
+            }
+            readRun(dir, run); // fails here if the result is unreadable or reports an error
+        } catch (IOException | RunFailedException | RuntimeException e) {
+            keepWholeForDiagnosis(runDir, kept, e);
+            throw e;
         } finally {
-            server.finished();
+            deleteIfPresent(runDir);
         }
-        Files.writeString(runDir.resolve(CONDITIONS), JsonFormat.write(conditions));
+    }
 
-        readRun(dir, run); // fails here if the result is unreadable or reports an error
-        // The copies of the world and the mods are big and are no longer needed.
-        // On failure we never get here, so they are kept for diagnosis.
-        FileTrees.delete(runDir.resolve("universe"));
-        FileTrees.delete(runDir.resolve("mods"));
+    /** Replaces whatever was kept of a failed run with its whole directory. Never hides the original failure. */
+    private static void keepWholeForDiagnosis(Path runDir, Path kept, Exception failure) {
+        try {
+            deleteIfPresent(kept);
+            if (Files.exists(runDir)) {
+                FileTrees.copy(runDir, kept);
+            }
+        } catch (IOException | RuntimeException e) {
+            failure.addSuppressed(e); // for example, Ctrl+C deleted the work copy meanwhile
+        }
+    }
+
+    private static MachineConditions withWarning(MachineConditions c, String warning) {
+        if (warning == null) {
+            return c;
+        }
+        List<String> warnings = new ArrayList<>(c.warnings());
+        warnings.add(warning);
+        return new MachineConditions(c.cpuModel(), c.governor(), c.meanFrequencyMhz(), c.baseFrequencyMhz(),
+                c.maxTemperatureC(), c.onAcPower(), warnings);
+    }
+
+    private static void deleteIfPresent(Path path) throws IOException {
+        if (Files.exists(path)) {
+            FileTrees.delete(path);
+        }
     }
 
     /** Reads and checks what one run left behind. */
