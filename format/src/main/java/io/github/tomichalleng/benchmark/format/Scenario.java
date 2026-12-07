@@ -10,7 +10,9 @@ import java.util.Objects;
  *
  * <p>The constructor validates the values, so an invalid scenario cannot exist.
  *
- * @param name               scenario name, for example {@code chunks-generation}
+ * @param name               scenario name, for example {@code chunks-generation}; the file is {@code <name>.json}
+ * @param workload           what the agent runs, for example {@code chunks-generation}; several scenarios can
+ *                           share one, for example with different world settings
  * @param mode               {@code quick} or {@code full}
  * @param referenceWorld     folder of the reference world that is copied for every run
  * @param seed               seed the reference world was generated with
@@ -24,12 +26,15 @@ import java.util.Objects;
  * @param metricsWithoutVerdict metrics too noisy in this scenario to get a verdict: the report still
  *                           shows their medians and interval, as "not judged"; empty for none
  */
-public record Scenario(String name, String mode, String referenceWorld, long seed, int warmupSeconds,
+public record Scenario(String name, String workload, String mode, String referenceWorld, long seed, int warmupSeconds,
         int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
         Map<String, Object> worldSettings, List<String> metricsWithoutVerdict) {
 
     public Scenario {
         Objects.requireNonNull(name, "name");
+        if (workload == null || workload.isBlank()) {
+            throw new IllegalArgumentException("workload must name what the agent runs (is '" + workload + "')");
+        }
         Objects.requireNonNull(referenceWorld, "referenceWorld");
         if (!"quick".equals(mode) && !"full".equals(mode)) {
             throw new IllegalArgumentException("mode must be 'quick' or 'full' (is '" + mode + "')");

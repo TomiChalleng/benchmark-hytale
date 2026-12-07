@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -45,13 +46,13 @@ class ScenarioFilesTest {
     }
 
     @Test
-    void everyScenarioFileNamesAScenarioTheAgentKnows() throws Exception {
+    void everyScenarioFileNamesAWorkloadTheAgentKnows() throws Exception {
         List<Path> files = scenarioFiles();
         assertFalse(files.isEmpty());
         for (Path file : files) {
             Scenario scenario = read(file);
             assertEquals(file.getFileName().toString().replace(".json", ""), scenario.name(), "name inside " + file);
-            assertTrue(AgentFlow.KNOWN_SCENARIOS.contains(scenario.name()), file + ": unknown to the agent");
+            assertTrue(AgentFlow.KNOWN_WORKLOADS.contains(scenario.workload()), file + ": workload unknown to the agent");
             assertTrue(scenario.measurementSeconds() <= AgentFlow.MAX_MEASUREMENT_SECONDS, file + ": window too long");
         }
     }
@@ -69,6 +70,18 @@ class ScenarioFilesTest {
         assertEquals(5, chunks.runsPerSide());
         assertEquals(0.05, chunks.relativeThreshold());
         assertEquals(List.of("tick_max_ms", "tick_mean_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
+    }
+
+    @Test
+    void chunksGenerationAllOnDiffersOnlyInItsWorldAndSettings() throws Exception {
+        // Decision 0004: measures what the world settings remove. Everything else must stay the same.
+        Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
+        Scenario allOn = read(scenarios().resolve("chunks-generation-all-on.json"));
+        Scenario expected = new Scenario("chunks-generation-all-on", chunks.workload(), chunks.mode(),
+                "worlds/chunks-generation-all-on", chunks.seed(), chunks.warmupSeconds(), chunks.measurementSeconds(),
+                chunks.runsPerSide(), chunks.relativeThreshold(), chunks.parameters(), Map.of(),
+                chunks.metricsWithoutVerdict());
+        assertEquals(expected, allOn);
     }
 
     @Test

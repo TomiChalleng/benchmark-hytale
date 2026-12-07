@@ -1,5 +1,6 @@
 {
   "name": "idle",
+  "workload": "idle",
   "mode": "quick",
   "referenceWorld": "worlds/idle",
   "seed": 20261207,

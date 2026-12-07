@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
  */
 class MarkdownReportTest {
 
-    private static final Scenario SCENARIO = new Scenario("chunks-generation", "quick", "worlds/chunks-generation",
+    private static final Scenario SCENARIO = new Scenario("chunks-generation", "chunks-generation", "quick", "worlds/chunks-generation",
             1L, 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0, "centerX", 200.5),
             Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false),
             List.of("tick_max_ms"));
@@ -111,21 +111,21 @@ class MarkdownReportTest {
 
     @Test
     void noScenarioParametersSaysNone() {
-        var idle = new Scenario("idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- Scenario parameters: none\n"), report);
     }
 
     @Test
     void noMetricsWithoutVerdictSaysNone() {
-        var idle = new Scenario("idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- Metrics without a verdict: none\n"), report);
     }
 
     @Test
     void noWorldSettingsSaysNone() {
-        var allOn = new Scenario("chunks-generation-all-on", "quick", "worlds/chunks-generation-all-on",
+        var allOn = new Scenario("chunks-generation-all-on", "chunks-generation", "quick", "worlds/chunks-generation-all-on",
                 1L, 15, 120, 3, 0.05, Map.of(), Map.of(), List.of());
         String report = MarkdownReport.generate(allOn, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- World settings: none\n"), report);

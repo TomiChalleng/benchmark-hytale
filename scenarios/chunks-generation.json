@@ -1,5 +1,6 @@
 {
   "name": "chunks-generation",
+  "workload": "chunks-generation",
   "mode": "quick",
   "referenceWorld": "worlds/chunks-generation",
   "seed": 20261207,

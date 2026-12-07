@@ -60,9 +60,14 @@ class AgentFlowTest {
         return flow("idle", mode, warmupSeconds, measurementSeconds, ticks, world);
     }
 
-    private AgentFlow flow(String name, String mode, int warmupSeconds, int measurementSeconds, TickSource ticks,
+    private AgentFlow flow(String workload, String mode, int warmupSeconds, int measurementSeconds, TickSource ticks,
             WorldProbe world) {
-        var scenario = new Scenario(name, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of(), List.of());
+        return flow(workload, workload, mode, warmupSeconds, measurementSeconds, ticks, world);
+    }
+
+    private AgentFlow flow(String name, String workload, String mode, int warmupSeconds, int measurementSeconds,
+            TickSource ticks, WorldProbe world) {
+        var scenario = new Scenario(name, workload, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of(), List.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
         return new AgentFlow(config, ticks, gc, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
     }
@@ -287,14 +292,24 @@ class AgentFlowTest {
         assertEquals(1, shutdowns);
     }
 
-    // ---------- the agent runs the scenario the orchestrator names ----------
+    // ---------- the agent runs the workload the scenario names ----------
 
     @Test
-    void anUnknownScenarioProducesAnError() throws Exception {
+    void theWorkloadNotTheNameChoosesWhatRuns() throws Exception {
+        flow("idle-variant", "idle", "measure", 2, 3, AgentFlowTest::ticks, () -> OptionalLong.of(SEED))
+                .onServerBooted();
+        scheduler.runAll();
+
+        assertNull(result().error());
+        assertEquals("idle-variant", result().scenario(), "the result carries the scenario's name");
+    }
+
+    @Test
+    void anUnknownWorkloadProducesAnError() throws Exception {
         flow("dancing", "measure", 2, 3, AgentFlowTest::neverRead, () -> OptionalLong.of(SEED)).onServerBooted();
 
         String error = result().error();
-        assertTrue(error.contains("dancing"), error);
+        assertTrue(error.contains("workload") && error.contains("dancing"), error);
         assertTrue(error.contains("idle") && error.contains("chunks-generation"), "it lists the known ones: " + error);
         assertEquals(1, shutdowns);
         assertTrue(scheduler.isEmpty());

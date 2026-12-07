@@ -1,0 +1,22 @@
+{
+  "name": "chunks-generation-all-on",
+  "workload": "chunks-generation",
+  "mode": "quick",
+  "referenceWorld": "worlds/chunks-generation-all-on",
+  "seed": 20261207,
+  "warmupSeconds": 15,
+  "measurementSeconds": 120,
+  "runsPerSide": 5,
+  "relativeThreshold": 0.05,
+  "parameters": {
+    "centerX": 200,
+    "centerZ": 200,
+    "radius": 24,
+    "inFlight": 8,
+    "warmupCenterX": -200,
+    "warmupCenterZ": 200,
+    "warmupRadius": 8
+  },
+  "worldSettings": {},
+  "metricsWithoutVerdict": ["tick_max_ms", "tick_mean_ms", "ticks_over_budget"]
+}

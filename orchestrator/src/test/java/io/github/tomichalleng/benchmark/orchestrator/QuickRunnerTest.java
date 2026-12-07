@@ -100,7 +100,7 @@ class QuickRunnerTest {
     }
 
     private static Scenario scenario(Path world, List<String> metricsWithoutVerdict) {
-        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(),
+        return new Scenario("idle", "idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(),
                 metricsWithoutVerdict);
     }
 
@@ -345,7 +345,7 @@ class QuickRunnerTest {
     @Test
     void aFullModeScenarioIsRefused() {
         // Quick mode gives only "likely" verdicts; a full-mode scenario would get firm ones from 3 runs.
-        var full = new Scenario("idle", "full", referenceWorld.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(), List.of());
+        var full = new Scenario("idle", "idle", "full", referenceWorld.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(), List.of());
 
         var e = assertThrows(IllegalArgumentException.class, () -> runner(Map.of()).run(full, comparison, agentJar));
 

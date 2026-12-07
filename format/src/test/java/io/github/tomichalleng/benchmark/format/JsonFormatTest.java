@@ -89,6 +89,7 @@ class JsonFormatTest {
     private static final String SCENARIO_JSON = """
             {
               "name": "chunks-generation",
+              "workload": "chunks-generation",
               "mode": "quick",
               "referenceWorld": "worlds/base",
               "seed": 12345,
@@ -104,10 +105,19 @@ class JsonFormatTest {
 
     @Test
     void readsTheContractScenario() throws Exception {
-        Scenario expected = new Scenario("chunks-generation", "quick", "worlds/base", 12345L,
+        Scenario expected = new Scenario("chunks-generation", "chunks-generation", "quick", "worlds/base", 12345L,
                 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0),
                 Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), List.of("tick_max_ms"));
         assertEquals(expected, JsonFormat.readScenario(SCENARIO_JSON));
+    }
+
+    @Test
+    void workloadIsRequired() {
+        // What the agent runs; the name is free, so one workload can have several scenarios.
+        String json = SCENARIO_JSON.replace("  \"workload\": \"chunks-generation\",\n", "");
+        assertFalse(json.contains("workload"), json);
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("workload"), e.getMessage());
     }
 
     @Test
@@ -165,7 +175,9 @@ class JsonFormatTest {
         "warmupSeconds      | -1",
         "relativeThreshold  | 0",
         "relativeThreshold  | 1",
-        "mode               | \"turbo\""
+        "mode               | \"turbo\"",
+        "workload           | \"\"",
+        "workload           | \" \""
     })
     void invalidScenarioFailsNamingTheField(String field, String jsonValue) {
         String json = scenarioWith(field, jsonValue);

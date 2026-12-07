@@ -35,7 +35,7 @@ public final class AgentFlow {
     static final double TICK_BUDGET_MS = 33;
 
     /** The scenarios this agent can run, by name. */
-    static final List<String> KNOWN_SCENARIOS = List.of("idle", "chunks-generation");
+    static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation");
 
     private final AgentConfig config;
     private final TickSource ticks;
@@ -94,11 +94,11 @@ public final class AgentFlow {
             finish(List.of(), 0, gcError(e));
             return;
         }
-        switch (scenario.name()) {
+        switch (scenario.workload()) {
             case "idle" -> startIdle(scenario);
             case "chunks-generation" -> startChunksGeneration(scenario, bootNanos);
-            default -> finish(List.of(), 0, "unknown scenario '" + scenario.name() + "': the agent knows "
-                    + String.join(", ", KNOWN_SCENARIOS));
+            default -> finish(List.of(), 0, "unknown workload '" + scenario.workload() + "' in scenario '"
+                    + scenario.name() + "': the agent knows " + String.join(", ", KNOWN_WORKLOADS));
         }
     }
 
