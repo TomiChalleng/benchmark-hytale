@@ -84,7 +84,8 @@ public final class QuickRunner {
      * Runs the comparison and writes its report.
      *
      * @return the comparison's directory, which contains {@code report.md}
-     * @throws NoSuchFileException   if the reference world or the agent JAR does not exist (before any server starts)
+     * @throws NoSuchFileException      if the reference world or the agent JAR does not exist (before any server starts)
+     * @throws IllegalArgumentException if the reference world is not the scenario's (before any server starts)
      * @throws RunFailedException    if a run fails; nothing else runs and there is no report
      * @throws IllegalStateException if {@link #stop()} was already called
      */
@@ -93,6 +94,12 @@ public final class QuickRunner {
         if (!Files.isDirectory(world)) {
             throw new NoSuchFileException(world.toString(), null,
                     "reference world not found; create it with 'bench prepare-world'");
+        }
+        List<String> mismatches = ReferenceWorlds.mismatches(world, scenario);
+        if (!mismatches.isEmpty()) {
+            throw new IllegalArgumentException("the reference world " + world + " does not match the scenario '"
+                    + scenario.name() + "': " + String.join("; ", mismatches)
+                    + ". Prepare it again with 'bench prepare-world'");
         }
         if (!Files.isRegularFile(agentJar)) {
             throw new NoSuchFileException(agentJar.toString(), null,

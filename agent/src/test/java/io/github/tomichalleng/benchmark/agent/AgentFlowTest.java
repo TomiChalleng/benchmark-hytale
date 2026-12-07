@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,10 +45,22 @@ class AgentFlowTest {
         resultFile = temp.resolve("result.json");
     }
 
+    /** The scenario's seed; the default world matches it unless a test says otherwise. */
+    private static final long SEED = 1234L;
+
     private AgentFlow flow(String mode, int warmupSeconds, int measurementSeconds, TickSource ticks) {
-        var scenario = new Scenario("idle", "quick", "worlds/idle", 1L, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
+        return flow(mode, warmupSeconds, measurementSeconds, ticks, () -> OptionalLong.of(SEED));
+    }
+
+    private AgentFlow flow(String mode, int warmupSeconds, int measurementSeconds, TickSource ticks, WorldProbe world) {
+        var scenario = new Scenario("idle", "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        return new AgentFlow(config, ticks, () -> shutdowns++, scheduler, "0.7.7");
+        return new AgentFlow(config, ticks, world, () -> shutdowns++, scheduler, "0.7.7");
+    }
+
+    /** A tick source for tests that must never reach the measurement. */
+    private static TickSamples neverRead() {
+        throw new AssertionError("the measurement must not start");
     }
 
     /**
@@ -147,6 +160,46 @@ class AgentFlowTest {
         assertEquals(List.of(), result.metrics());
         assertEquals(1, shutdowns);
         assertTrue(scheduler.isEmpty());
+    }
+
+    // ---------- the world the server loaded must be the scenario's ----------
+
+    @Test
+    void prepareModeFailsWithoutTheDefaultWorld() throws Exception {
+        // For example, the server rejected a world setting and did not load the world.
+        flow("prepare", 10, 60, AgentFlowTest::neverRead, OptionalLong::empty).onServerBooted();
+
+        assertTrue(result().error().contains("default"), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void prepareModeFailsWhenTheSeedDiffers() throws Exception {
+        // For example, the server could not read config.json and picked a random seed.
+        flow("prepare", 10, 60, AgentFlowTest::neverRead, () -> OptionalLong.of(99L)).onServerBooted();
+
+        assertTrue(result().error().contains("99"), result().error());
+        assertTrue(result().error().contains(String.valueOf(SEED)), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void measureModeChecksTheWorldBeforeWaiting() throws Exception {
+        flow("measure", 2, 3, AgentFlowTest::neverRead, () -> OptionalLong.of(99L)).onServerBooted();
+
+        assertTrue(result().error().contains("99"), result().error());
+        assertEquals(1, shutdowns);
+        assertTrue(scheduler.isEmpty());
+    }
+
+    @Test
+    void aFailingWorldProbeProducesAnError() throws Exception {
+        flow("measure", 2, 3, AgentFlowTest::neverRead, () -> {
+            throw new IllegalStateException("universe not ready");
+        }).onServerBooted();
+
+        assertTrue(result().error().contains("universe not ready"), result().error());
+        assertEquals(1, shutdowns);
     }
 
     /** A scheduler with a fake clock: {@link #runAll()} jumps the clock to each task's time and runs it. */

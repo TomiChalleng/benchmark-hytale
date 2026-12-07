@@ -2,9 +2,12 @@ package io.github.tomichalleng.benchmark.format;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -71,6 +74,43 @@ public final class JsonFormat {
         config.put("Seed", seed);
         config.putAll(new TreeMap<>(worldSettings));
         return toJson(config);
+    }
+
+    /**
+     * Compares a world's {@code config.json}, as the server saved it, with the seed and the
+     * world settings a scenario expects. Fields the scenario does not mention are ignored.
+     *
+     * @return one line per field that differs or is missing, in name order; empty if it matches
+     */
+    public static List<String> worldConfigMismatches(String configJson, long seed, Map<String, Object> worldSettings)
+            throws InvalidFormatException {
+        JsonNode saved;
+        try {
+            saved = MAPPER.readTree(configJson);
+        } catch (JsonProcessingException e) {
+            throw new InvalidFormatException("invalid world config: " + e.getOriginalMessage(), e);
+        }
+        Map<String, Object> expected = new TreeMap<>(worldSettings);
+        expected.put("Seed", seed);
+        List<String> mismatches = new ArrayList<>();
+        expected.forEach((field, value) -> {
+            JsonNode want = MAPPER.valueToTree(value);
+            JsonNode have = saved.get(field);
+            if (have == null) {
+                mismatches.add(field + " is missing (the scenario expects " + want + ")");
+            } else if (!sameValue(have, want)) {
+                mismatches.add(field + " is " + have + " in the world, but the scenario expects " + want);
+            }
+        });
+        return List.copyOf(mismatches);
+    }
+
+    /** Like {@code equals}, but 7 and 7L (or 7.0) count as the same number. */
+    private static boolean sameValue(JsonNode a, JsonNode b) {
+        if (a.isNumber() && b.isNumber()) {
+            return a.decimalValue().compareTo(b.decimalValue()) == 0;
+        }
+        return a.equals(b);
     }
 
     public static ComparisonSpec readComparison(String json) throws InvalidFormatException {

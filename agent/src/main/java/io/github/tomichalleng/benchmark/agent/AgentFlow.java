@@ -13,6 +13,7 @@ import java.util.List;
  * <pre>
  * boot ── warm-up ──▶ window start ── measurement ──▶ window end: read ticks, write result.json, shut down
  * </pre>
+ * Before anything else, it checks that the server loaded the scenario's world.
  * Whatever happens, the server is shut down at the end. If something goes wrong,
  * {@code result.json} carries the error, so the orchestrator can show it.
  */
@@ -25,6 +26,7 @@ public final class AgentFlow {
 
     private final AgentConfig config;
     private final TickSource ticks;
+    private final WorldProbe world;
     private final Runnable shutdown;
     private final Scheduler scheduler;
     private final String hytaleVersion;
@@ -32,13 +34,16 @@ public final class AgentFlow {
     /**
      * @param config        what the orchestrator asked for
      * @param ticks         where the tick durations are read from
+     * @param world         what the server loaded
      * @param shutdown      shuts the server down
      * @param scheduler     the clock and the timer
      * @param hytaleVersion the server version, written into the result
      */
-    public AgentFlow(AgentConfig config, TickSource ticks, Runnable shutdown, Scheduler scheduler, String hytaleVersion) {
+    public AgentFlow(AgentConfig config, TickSource ticks, WorldProbe world, Runnable shutdown, Scheduler scheduler,
+            String hytaleVersion) {
         this.config = config;
         this.ticks = ticks;
+        this.world = world;
         this.shutdown = shutdown;
         this.scheduler = scheduler;
         this.hytaleVersion = hytaleVersion;
@@ -47,6 +52,11 @@ public final class AgentFlow {
     /** Called once, when the server has finished booting. */
     public void onServerBooted() {
         Scenario scenario = config.run().scenario();
+        String worldProblem = checkWorld(scenario);
+        if (worldProblem != null) {
+            finish(List.of(), 0, worldProblem);
+            return;
+        }
         if (config.run().mode().equals("prepare")) {
             // The reference world now exists: nothing to measure.
             finish(List.of(), 0, null);
@@ -62,6 +72,27 @@ public final class AgentFlow {
             long start = scheduler.nowNanos();
             scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> measure(start));
         });
+    }
+
+    /**
+     * @return what is wrong with the loaded world, or {@code null} if it is the scenario's.
+     *         The server does not stop when it cannot load a world or read its config.json:
+     *         it boots without the world, or with a random seed.
+     */
+    private String checkWorld(Scenario scenario) {
+        try {
+            var seed = world.defaultWorldSeed();
+            if (seed.isEmpty()) {
+                return "the server has no default world (did it reject the world's config.json? see the log)";
+            }
+            if (seed.getAsLong() != scenario.seed()) {
+                return "the default world has seed " + seed.getAsLong() + ", but the scenario expects "
+                        + scenario.seed() + " (did the server fail to read the world's config.json? see the log)";
+            }
+            return null;
+        } catch (RuntimeException | LinkageError e) {
+            return "could not check the world: " + e;
+        }
     }
 
     private void measure(long startNanos) {

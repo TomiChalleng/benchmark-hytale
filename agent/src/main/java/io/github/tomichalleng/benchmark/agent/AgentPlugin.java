@@ -40,7 +40,7 @@ public final class AgentPlugin extends JavaPlugin {
             stopServer();
         });
         String version = Objects.requireNonNullElse(ManifestUtil.getVersion(), "unknown");
-        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), this::stopServer, scheduler, version);
+        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), new HytaleWorldProbe(), this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
     }
 

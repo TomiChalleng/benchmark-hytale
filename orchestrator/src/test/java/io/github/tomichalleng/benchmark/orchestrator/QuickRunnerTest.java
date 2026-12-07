@@ -58,7 +58,7 @@ class QuickRunnerTest {
         resultsRoot = temp.resolve("results");
         referenceWorld = temp.resolve("worlds/idle");
         Files.createDirectories(referenceWorld.resolve("worlds/default"));
-        Files.writeString(referenceWorld.resolve("worlds/default/config.json"), "{}");
+        Files.writeString(referenceWorld.resolve("worlds/default/config.json"), "{\"Seed\": 1}"); // the scenario's seed
         agentJar = Files.writeString(temp.resolve("benchmark-agent.jar"), "");
         comparison = new Comparison(configuration("vanilla"), configuration("patched"));
         // A machine where only the CPU model can be read.
@@ -208,6 +208,30 @@ class QuickRunnerTest {
         assertTrue(e.getMessage().contains("bench prepare-world"), e.getMessage());
         assertEquals(List.of(), started);
         assertFalse(Files.exists(resultsRoot));
+    }
+
+    @Test
+    void aWorldThatDoesNotMatchTheScenarioFailsBeforeAnyRun() throws Exception {
+        // The scenario's seed changed after the world was prepared.
+        Files.writeString(referenceWorld.resolve("worlds/default/config.json"), "{\"Seed\": 2}");
+
+        var e = assertThrows(IllegalArgumentException.class,
+                () -> runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar));
+
+        assertTrue(e.getMessage().contains("Seed"), e.getMessage());
+        assertTrue(e.getMessage().contains("bench prepare-world"), e.getMessage());
+        assertEquals(List.of(), started);
+    }
+
+    @Test
+    void aWorldWithoutConfigFailsBeforeAnyRun() throws Exception {
+        Files.delete(referenceWorld.resolve("worlds/default/config.json"));
+
+        var e = assertThrows(IllegalArgumentException.class,
+                () -> runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar));
+
+        assertTrue(e.getMessage().contains("config.json"), e.getMessage());
+        assertEquals(List.of(), started);
     }
 
     @Test

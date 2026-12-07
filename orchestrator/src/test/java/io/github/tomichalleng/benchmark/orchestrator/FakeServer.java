@@ -13,6 +13,7 @@ import java.util.List;
  * <ul>
  *   <li>{@code write <json>}: writes {@code result.json} in the working directory and exits with 0;</li>
  *   <li>{@code write-and-hang <json>}: writes {@code result.json} and never exits;</li>
+ *   <li>{@code write-and-exit <code> <json>}: writes {@code result.json} and exits with {@code code};</li>
  *   <li>{@code fail}: prints a message and exits with 3 without writing anything;</li>
  *   <li>{@code hang}: never exits;</li>
  *   <li>{@code child-hang}: starts a child process that never exits, and never exits either.</li>
@@ -23,6 +24,10 @@ public final class FakeServer {
     public static void main(String[] args) throws Exception {
         switch (args[0]) {
             case "write" -> writeResult(args[1]);
+            case "write-and-exit" -> {
+                writeResult(args[2]);
+                System.exit(Integer.parseInt(args[1]));
+            }
             case "write-and-hang" -> {
                 writeResult(args[1]);
                 sleepForever();

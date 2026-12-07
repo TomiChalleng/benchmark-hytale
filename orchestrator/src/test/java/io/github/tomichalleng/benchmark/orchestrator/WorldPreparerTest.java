@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -67,18 +68,29 @@ class WorldPreparerTest {
      * world: a chunk file appears in the run's universe before it starts.
      */
     private WorldPreparer preparer(String... fakeServerArgs) {
+        return preparer(Duration.ofSeconds(30), universe -> { }, fakeServerArgs);
+    }
+
+    /** Something the fake server does to the world, besides creating a chunk. */
+    private interface WorldChange {
+        void apply(Path universe) throws IOException;
+    }
+
+    private WorldPreparer preparer(Duration exitGrace, WorldChange change, String... fakeServerArgs) {
         CommandFactory fakeServer = (configuration, runDir, port) -> {
             try {
                 String mode = JsonFormat.readRunConfig(Files.readString(runDir.resolve("benchmark-agent.json"))).mode();
                 started.add(configuration.name() + " " + mode);
-                Path chunks = Files.createDirectories(runDir.resolve("universe").resolve(DEFAULT_WORLD).resolve("chunks"));
+                Path universe = runDir.resolve("universe");
+                Path chunks = Files.createDirectories(universe.resolve(DEFAULT_WORLD).resolve("chunks"));
                 Files.writeString(chunks.resolve("0.0.region"), "terrain");
+                change.apply(universe);
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
             return FakeServer.command(fakeServerArgs);
         };
-        return new WorldPreparer(workRoot, fakeServer);
+        return new WorldPreparer(workRoot, fakeServer, exitGrace);
     }
 
     @Test
@@ -114,6 +126,51 @@ class WorldPreparerTest {
 
         assertTrue(e.getMessage().contains("server.log"), e.getMessage());
         assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void aServerThatDoesNotExitByItselfLeavesNoOutput() {
+        // Stopping it ourselves could cut it off while it saves the world.
+        var e = assertThrows(RunFailedException.class, () -> preparer(Duration.ofSeconds(1), universe -> { },
+                "write-and-hang", EMPTY_RESULT).prepare(scenario(), comparison.a(), agentJar, output));
+
+        assertTrue(e.getMessage().contains("did not exit"), e.getMessage());
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void aServerThatExitsWithAnErrorLeavesNoOutput() {
+        var e = assertThrows(RunFailedException.class, () -> preparer(Duration.ofSeconds(30), universe -> { },
+                "write-and-exit", "1", EMPTY_RESULT).prepare(scenario(), comparison.a(), agentJar, output));
+
+        assertTrue(e.getMessage().contains("code 1"), e.getMessage());
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void aWorldSavedWithOtherSettingsLeavesNoOutput() {
+        // The server saves the world's config.json on shutdown: it must still be the scenario's.
+        WorldChange otherWeather = universe -> Files.writeString(universe.resolve(DEFAULT_WORLD).resolve("config.json"),
+                "{\"Seed\": 1234, \"IsGameTimePaused\": true, \"ForcedWeather\": \"Zone1_Rain\"}");
+
+        var e = assertThrows(IllegalArgumentException.class, () -> preparer(Duration.ofSeconds(30), otherWeather,
+                "write", EMPTY_RESULT).prepare(scenario(), comparison.a(), agentJar, output));
+
+        assertTrue(e.getMessage().contains("ForcedWeather"), e.getMessage());
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void aFailedCopyLeavesNothingBehind() {
+        // A link to nowhere cannot be copied, so the copy fails halfway.
+        WorldChange brokenLink = universe -> Files.createSymbolicLink(
+                universe.resolve(DEFAULT_WORLD).resolve("broken"), universe.resolve("nowhere"));
+
+        assertThrows(IOException.class, () -> preparer(Duration.ofSeconds(30), brokenLink,
+                "write", EMPTY_RESULT).prepare(scenario(), comparison.a(), agentJar, output));
+
+        assertFalse(Files.exists(output));
+        assertFalse(Files.exists(output.resolveSibling(output.getFileName() + ".partial")));
     }
 
     @Test

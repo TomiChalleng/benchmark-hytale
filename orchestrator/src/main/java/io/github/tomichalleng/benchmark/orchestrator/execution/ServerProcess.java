@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -27,6 +28,8 @@ public final class ServerProcess implements AutoCloseable {
     private final Process process;
     private final Path runDir;
     private final Path log;
+    /** Set when close() had to stop a process that was still running. Read by another thread. */
+    private volatile boolean stoppedByUs;
 
     private ServerProcess(Process process, Path runDir, Path log) {
         this.process = process;
@@ -48,6 +51,17 @@ public final class ServerProcess implements AutoCloseable {
     /** Read-only information about the process (whether it is alive, its children…). */
     public ProcessHandle handle() {
         return process.toHandle();
+    }
+
+    /**
+     * The exit code, if the server ended by itself. Empty while it runs and when we had
+     * to stop it: then it may have been cut off in the middle of saving the world.
+     */
+    public OptionalInt exitCode() {
+        if (process.isAlive() || stoppedByUs) {
+            return OptionalInt.empty();
+        }
+        return OptionalInt.of(process.exitValue());
     }
 
     /** Like {@link #awaitResult(Duration, Duration)} with a 30 s grace period. */
@@ -104,6 +118,9 @@ public final class ServerProcess implements AutoCloseable {
     @Override
     public void close() {
         // The children must be collected before the parent dies, or they can no longer be found.
+        if (process.isAlive()) {
+            stoppedByUs = true;
+        }
         List<ProcessHandle> all = new ArrayList<>(process.descendants().toList());
         all.add(process.toHandle());
         all.forEach(ProcessHandle::destroy);

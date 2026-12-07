@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -69,6 +70,23 @@ class ServerProcessTest {
             Path result = server.awaitResult(Duration.ofSeconds(20), Duration.ofSeconds(1));
             assertEquals(JSON, Files.readString(result));
             assertFalse(server.handle().isAlive());
+        }
+    }
+
+    @Test
+    void exitCodeIsKnownWhenTheServerEndsByItself() throws Exception {
+        try (ServerProcess server = ServerProcess.launch(FakeServer.command("write-and-exit", "5", JSON), runDir)) {
+            server.awaitResult(Duration.ofSeconds(20));
+            assertEquals(OptionalInt.of(5), server.exitCode());
+        }
+    }
+
+    @Test
+    void exitCodeIsUnknownWhenTheServerHadToBeStopped() throws Exception {
+        // We cut it off: it may have been in the middle of saving the world.
+        try (ServerProcess server = ServerProcess.launch(FakeServer.command("write-and-hang", JSON), runDir)) {
+            server.awaitResult(Duration.ofSeconds(20), Duration.ofSeconds(1));
+            assertEquals(OptionalInt.empty(), server.exitCode());
         }
     }
 

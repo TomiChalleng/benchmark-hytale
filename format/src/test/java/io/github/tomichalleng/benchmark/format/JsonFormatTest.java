@@ -145,6 +145,31 @@ class JsonFormatTest {
         assertTrue(e.getMessage().contains(field), e.getMessage());
     }
 
+    @Test
+    void aMatchingWorldConfigHasNoMismatches() throws Exception {
+        // As the server saves it: more fields than ours, the seed as a plain number.
+        String saved = """
+                {"Version": 4, "Seed": 12345, "IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny",
+                 "IsPvpEnabled": false}
+                """;
+        assertEquals(List.of(), JsonFormat.worldConfigMismatches(saved, 12345L,
+                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny")));
+    }
+
+    @Test
+    void worldConfigMismatchesNameEachField() throws Exception {
+        String saved = """
+                {"Seed": 7, "ForcedWeather": "Zone1_Rain"}
+                """;
+        List<String> mismatches = JsonFormat.worldConfigMismatches(saved, 12345L,
+                Map.of("ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false));
+        assertEquals(3, mismatches.size(), mismatches.toString());
+        String all = String.join("\n", mismatches);
+        assertTrue(all.contains("Seed"), all);
+        assertTrue(all.contains("ForcedWeather"), all);
+        assertTrue(all.contains("IsSpawningNPC"), all);
+    }
+
     // ---------- conditions.json: written by the orchestrator for each run ----------
 
     @Test
