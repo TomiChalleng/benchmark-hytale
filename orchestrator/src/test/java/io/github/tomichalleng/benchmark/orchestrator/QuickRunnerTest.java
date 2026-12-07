@@ -74,7 +74,7 @@ class QuickRunnerTest {
     }
 
     private static Scenario scenario(Path world) {
-        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of());
+        return new Scenario("idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of());
     }
 
     /** A result like the agent's: tick_p95_ms is 10 + index in A and 20 + index in B. */

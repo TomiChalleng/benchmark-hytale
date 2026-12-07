@@ -41,3 +41,5 @@
 - Runs per side: 3
 - Relative threshold: 5.0 %
 - Bootstrap: 10000 resamples, 95 % confidence, seed 42
+- Players: none (worlds tick in idle mode)
+- World settings: ForcedWeather=Zone1_Sunny, IsGameTimePaused=true, IsSpawningNPC=false

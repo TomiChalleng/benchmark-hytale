@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -93,15 +94,35 @@ class JsonFormatTest {
               "measurementSeconds": 120,
               "runsPerSide": 3,
               "relativeThreshold": 0.05,
-              "parameters": {"radius": 8, "inFlight": 8}
+              "parameters": {"radius": 8, "inFlight": 8},
+              "worldSettings": {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny"}
             }
             """;
 
     @Test
     void readsTheContractScenario() throws Exception {
         Scenario expected = new Scenario("chunks-generation", "quick", "worlds/base", 12345L,
-                15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0));
+                15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0),
+                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"));
         assertEquals(expected, JsonFormat.readScenario(SCENARIO_JSON));
+    }
+
+    @Test
+    void worldSettingsCannotSetTheSeed() {
+        // The seed has its own field; a second one in worldSettings would be ambiguous.
+        String json = SCENARIO_JSON.replace("\"IsGameTimePaused\": true", "\"Seed\": 7");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("worldSettings"), e.getMessage());
+        assertTrue(e.getMessage().contains("Seed"), e.getMessage());
+    }
+
+    // ---------- universe/worlds/default/config.json: read by the Hytale server ----------
+
+    @Test
+    void worldConfigHasTheSeedAndTheSettings() throws Exception {
+        String json = JsonFormat.writeWorldConfig(12345L, Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"));
+        Map<?, ?> read = new ObjectMapper().readValue(json, Map.class);
+        assertEquals(Map.of("Seed", 12345, "IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), read);
     }
 
     /** Replaces the value of a numeric or text field of the example scenario. */

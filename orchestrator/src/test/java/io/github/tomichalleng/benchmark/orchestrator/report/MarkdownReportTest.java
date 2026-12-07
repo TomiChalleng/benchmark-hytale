@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.format.MachineConditions;
 import io.github.tomichalleng.benchmark.format.RunResult;
+import io.github.tomichalleng.benchmark.format.Scenario;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Interval;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
@@ -16,6 +17,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -23,6 +25,10 @@ import org.junit.jupiter.api.Test;
  * compared with a file kept in src/test/resources/expected-report.md.
  */
 class MarkdownReportTest {
+
+    private static final Scenario SCENARIO = new Scenario("chunks-generation", "quick", "worlds/chunks-generation",
+            1L, 15, 120, 3, 0.05, Map.of(),
+            Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false));
 
     private static final StatisticsParameters PARAMETERS = new StatisticsParameters(10_000, 0.95, 42L, 0.05, 3);
 
@@ -59,7 +65,7 @@ class MarkdownReportTest {
 
     @Test
     void reportMatchesTheExpectedOne() throws IOException {
-        assertEquals(expectedReport(), MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS));
+        assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS));
     }
 
     @Test
@@ -68,7 +74,7 @@ class MarkdownReportTest {
         try {
             // In German (as in Spanish) the decimal separator is a comma.
             Locale.setDefault(Locale.GERMANY);
-            assertEquals(expectedReport(), MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS));
+            assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS));
         } finally {
             Locale.setDefault(original);
         }
@@ -76,25 +82,33 @@ class MarkdownReportTest {
 
     @Test
     void summaryListsOnlyTheVerdictsPresent() {
-        String report = MarkdownReport.generate("chunks-generation", "quick", List.of(METRICS.get(1)), RUNS, PARAMETERS);
+        String report = MarkdownReport.generate(SCENARIO, List.of(METRICS.get(1)), RUNS, PARAMETERS);
         assertTrue(report.contains("- **No change:** tick_p95_ms"), report);
         assertFalse(report.contains("improvement:"), report);
     }
 
     @Test
     void warningsAppearAtTheTopOnlyWhenThereAreSome() {
-        String withWarnings = MarkdownReport.generate("chunks-generation", "quick", METRICS, RUNS, PARAMETERS);
+        String withWarnings = MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS);
         assertTrue(withWarnings.indexOf("## Warnings") < withWarnings.indexOf("## Summary"));
 
         List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
-        String withoutWarnings = MarkdownReport.generate("chunks-generation", "quick", METRICS, cleanRuns, PARAMETERS);
+        String withoutWarnings = MarkdownReport.generate(SCENARIO, METRICS, cleanRuns, PARAMETERS);
         assertFalse(withoutWarnings.contains("## Warnings"));
+    }
+
+    @Test
+    void noWorldSettingsSaysNone() {
+        var allOn = new Scenario("chunks-generation-all-on", "quick", "worlds/chunks-generation-all-on",
+                1L, 15, 120, 3, 0.05, Map.of(), Map.of());
+        String report = MarkdownReport.generate(allOn, METRICS, RUNS, PARAMETERS);
+        assertTrue(report.contains("- World settings: none\n"), report);
     }
 
     @Test
     void unavailableValuesAreShownAsADash() {
         var unknown = new MachineConditions(null, null, null, null, null, null, List.of());
-        String report = MarkdownReport.generate("chunks-generation", "quick", METRICS,
+        String report = MarkdownReport.generate(SCENARIO, METRICS,
                 List.of(run("A", 1, unknown)), PARAMETERS);
         assertTrue(report.contains("| A-1 | 0.7.7 | 25.0.1 | — | — | — | — | — | — |"), report);
     }

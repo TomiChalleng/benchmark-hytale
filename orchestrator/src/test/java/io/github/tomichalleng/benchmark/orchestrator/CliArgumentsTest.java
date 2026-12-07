@@ -53,6 +53,20 @@ class CliArgumentsTest {
     }
 
     @Test
+    void parsesPrepareWorld() {
+        Command command = parse("prepare-world", "idle", "--comparison", "c.json", "--output", "worlds/idle");
+        assertEquals(new Command.PrepareWorld(Path.of("scenarios/idle.json"), Path.of("c.json"),
+                Path.of("agent/build/libs/benchmark-agent.jar"), Path.of("worlds/idle")), command);
+    }
+
+    @Test
+    void prepareWorldNeedsOutput() {
+        var e = assertThrows(IllegalArgumentException.class, () -> parse("prepare-world", "idle", "--comparison", "c.json"));
+        assertTrue(e.getMessage().contains("--output"), e.getMessage());
+        assertTrue(e.getMessage().contains("usage: bench quick"), e.getMessage());
+    }
+
+    @Test
     void unknownCommandShowsUsage() {
         var e = assertThrows(IllegalArgumentException.class, () -> parse("frobnicate"));
         assertTrue(e.getMessage().contains("frobnicate"), e.getMessage());
