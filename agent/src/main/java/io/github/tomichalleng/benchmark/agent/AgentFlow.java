@@ -1,20 +1,26 @@
 package io.github.tomichalleng.benchmark.agent;
 
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * What the agent does once the server has booted:
+ * What the agent does once the server has booted, for the scenario the orchestrator names.
+ * {@code idle}:
  * <pre>
  * boot ── warm-up ──▶ window start ── measurement ──▶ window end: read ticks, write result.json, shut down
  * </pre>
+ * {@code chunks-generation}: see {@link ChunksGenerationScenario}; the window is the measured generation.
  * Before anything else, it checks that the server loaded the scenario's world.
  * Whatever happens, the server is shut down at the end. If something goes wrong,
  * {@code result.json} carries the error, so the orchestrator can show it.
@@ -26,26 +32,33 @@ public final class AgentFlow {
     /** One tick every 33 ms at 30 TPS. */
     static final double TICK_BUDGET_MS = 33;
 
+    /** The scenarios this agent can run, by name. */
+    static final List<String> KNOWN_SCENARIOS = List.of("idle", "chunks-generation");
+
     private final AgentConfig config;
     private final TickSource ticks;
     private final WorldProbe world;
+    private final ChunkWorld chunks;
     private final Runnable shutdown;
     private final Scheduler scheduler;
     private final String hytaleVersion;
+    private final AtomicBoolean finished = new AtomicBoolean();
 
     /**
      * @param config        what the orchestrator asked for
      * @param ticks         where the tick durations are read from
      * @param world         what the server loaded
+     * @param chunks        the world's chunks, for {@code chunks-generation}
      * @param shutdown      shuts the server down
      * @param scheduler     the clock and the timer
      * @param hytaleVersion the server version, written into the result
      */
-    public AgentFlow(AgentConfig config, TickSource ticks, WorldProbe world, Runnable shutdown, Scheduler scheduler,
-            String hytaleVersion) {
+    public AgentFlow(AgentConfig config, TickSource ticks, WorldProbe world, ChunkWorld chunks, Runnable shutdown,
+            Scheduler scheduler, String hytaleVersion) {
         this.config = config;
         this.ticks = ticks;
         this.world = world;
+        this.chunks = chunks;
         this.shutdown = shutdown;
         this.scheduler = scheduler;
         this.hytaleVersion = hytaleVersion;
@@ -53,6 +66,7 @@ public final class AgentFlow {
 
     /** Called once, when the server has finished booting. */
     public void onServerBooted() {
+        long bootNanos = scheduler.nowNanos();
         Scenario scenario = config.run().scenario();
         String worldProblem = checkWorld(scenario);
         if (worldProblem != null) {
@@ -69,10 +83,61 @@ public final class AgentFlow {
                     + ", but the server keeps only 5 minutes of ticks (at most " + MAX_MEASUREMENT_SECONDS + " s)");
             return;
         }
+        switch (scenario.name()) {
+            case "idle" -> startIdle(scenario);
+            case "chunks-generation" -> startChunksGeneration(scenario, bootNanos);
+            default -> finish(List.of(), 0, "unknown scenario '" + scenario.name() + "': the agent knows "
+                    + String.join(", ", KNOWN_SCENARIOS));
+        }
+    }
+
+    /** {@code idle}: wait for the warm-up, then measure the ticks of a fixed window. */
+    private void startIdle(Scenario scenario) {
         // Two timers, one inside the other: the second one is set when the first one fires.
         scheduler.after(Duration.ofSeconds(scenario.warmupSeconds()), () -> {
             long start = scheduler.nowNanos();
-            scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> measure(start));
+            scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> {
+                long end = scheduler.nowNanos();
+                TickReading reading = readTicks(start, end);
+                finish(reading.metrics(), (end - start) / 1e9, reading.error());
+            });
+        });
+    }
+
+    /**
+     * {@code chunks-generation}: generate a warm-up square, then a measured one, and measure
+     * the generation and the ticks while it lasted.
+     */
+    private void startChunksGeneration(Scenario scenario, long bootNanos) {
+        ChunksGenerationParameters parameters;
+        try {
+            parameters = ChunksGenerationParameters.from(scenario.parameters());
+        } catch (IllegalArgumentException e) {
+            finish(List.of(), 0, "invalid chunks-generation parameters: " + e.getMessage());
+            return;
+        }
+        var generation = new ChunksGenerationScenario(parameters, chunks, scheduler, scenario.warmupSeconds(),
+                scenario.measurementSeconds());
+        generation.run(bootNanos, new ChunksGenerationScenario.Listener() {
+            @Override
+            public void measured(long startNanos, long endNanos, long[] latenciesNanos) {
+                double seconds = (endNanos - startNanos) / 1e9;
+                TickReading reading = readTicks(startNanos, endNanos);
+                if (reading.error() != null) {
+                    finish(List.of(), seconds, reading.error());
+                    return;
+                }
+                // ticks_measured is left out: this window lasts as long as the generation, so a
+                // faster generation has fewer ticks, which would read as a regression.
+                List<Metric> metrics = new ArrayList<>(ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos));
+                reading.metrics().stream().filter(m -> !m.name().equals("ticks_measured")).forEach(metrics::add);
+                finish(metrics, seconds, null);
+            }
+
+            @Override
+            public void failed(String error) {
+                finish(List.of(), 0, error);
+            }
         });
     }
 
@@ -97,31 +162,41 @@ public final class AgentFlow {
         }
     }
 
-    private void measure(long startNanos) {
-        long endNanos = scheduler.nowNanos();
-        double seconds = (endNanos - startNanos) / 1e9;
+    /** The {@code Tick} metrics of a window, or why there are none. */
+    private record TickReading(List<Metric> metrics, String error) {
+
+        static TickReading failed(String error) {
+            return new TickReading(List.of(), error);
+        }
+    }
+
+    /** Reads the ticks whose end falls inside [start, end]; the window must be covered whole. */
+    private TickReading readTicks(long startNanos, long endNanos) {
         try {
             TickSamples samples = ticks.read();
             long[] durations = TickWindow.select(samples, startNanos, endNanos);
             long oldest = Arrays.stream(samples.timestampsNanos()).min().orElse(Long.MIN_VALUE);
             if (oldest > startNanos) {
                 // The server's buffer is full and has dropped the first ticks of the window.
-                finish(List.of(), seconds, String.format(Locale.ROOT, "the server's tick buffer does not cover the"
+                return TickReading.failed(String.format(Locale.ROOT, "the server's tick buffer does not cover the"
                         + " whole window: its oldest tick is %.1f s after the window start", (oldest - startNanos) / 1e9));
-            } else if (durations.length == 0) {
-                finish(List.of(), seconds, "no ticks in the measurement window");
-            } else {
-                finish(TickSummary.metrics(durations, TICK_BUDGET_MS), seconds, null);
             }
+            if (durations.length == 0) {
+                return TickReading.failed("no ticks in the measurement window");
+            }
+            return new TickReading(TickSummary.metrics(durations, TICK_BUDGET_MS), null);
         } catch (TickSourceUnavailableException e) {
-            finish(List.of(), seconds, "tick source unavailable: " + e.getMessage());
+            return TickReading.failed("tick source unavailable: " + e.getMessage());
         } catch (RuntimeException e) {
-            finish(List.of(), seconds, "unexpected error: " + e);
+            return TickReading.failed("unexpected error: " + e);
         }
     }
 
-    /** Writes the result and always shuts the server down, even if writing fails. */
+    /** Writes the result and always shuts the server down, even if writing fails. Only the first call counts. */
     private void finish(List<Metric> metrics, double measuredSeconds, String error) {
+        if (!finished.compareAndSet(false, true)) {
+            return;
+        }
         Path output = Path.of(config.run().output());
         try {
             var result = new RunResult(RunResult.SCHEMA_VERSION, config.run().scenario().name(), hytaleVersion,

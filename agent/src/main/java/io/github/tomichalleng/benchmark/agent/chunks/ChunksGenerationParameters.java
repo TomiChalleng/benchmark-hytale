@@ -1,0 +1,79 @@
+package io.github.tomichalleng.benchmark.agent.chunks;
+
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+/**
+ * The {@code parameters} of the {@code chunks-generation} scenario. All positions are in chunks.
+ * The constructor validates the values, so invalid parameters cannot exist.
+ *
+ * @param centerX       center of the measured square
+ * @param centerZ       center of the measured square
+ * @param radius        rings around the measured center: {@code (2·radius + 1)²} chunks
+ * @param inFlight      how many chunks are requested at once
+ * @param warmupCenterX center of the warm-up square, generated before the measurement
+ * @param warmupCenterZ center of the warm-up square
+ * @param warmupRadius  rings around the warm-up center
+ */
+public record ChunksGenerationParameters(int centerX, int centerZ, int radius, int inFlight, int warmupCenterX,
+        int warmupCenterZ, int warmupRadius) {
+
+    private static final List<String> NAMES =
+            List.of("centerX", "centerZ", "radius", "inFlight", "warmupCenterX", "warmupCenterZ", "warmupRadius");
+
+    public ChunksGenerationParameters {
+        if (radius < 0) {
+            throw new IllegalArgumentException("radius cannot be negative (is " + radius + ")");
+        }
+        if (inFlight < 1) {
+            throw new IllegalArgumentException("inFlight must be at least 1 (is " + inFlight + ")");
+        }
+        if (warmupRadius < 0) {
+            throw new IllegalArgumentException("warmupRadius cannot be negative (is " + warmupRadius + ")");
+        }
+        int reach = radius + warmupRadius;
+        if (Math.abs(centerX - warmupCenterX) <= reach && Math.abs(centerZ - warmupCenterZ) <= reach) {
+            throw new IllegalArgumentException("the warm-up square around (" + warmupCenterX + ", " + warmupCenterZ
+                    + ") overlaps the measured square around (" + centerX + ", " + centerZ
+                    + "): those chunks would be loaded, not generated, during the measurement");
+        }
+    }
+
+    /**
+     * @param parameters the scenario's {@code parameters}; every one is required, and each must be a whole number
+     * @throws IllegalArgumentException naming the parameter that is missing, unknown or invalid
+     */
+    public static ChunksGenerationParameters from(Map<String, Double> parameters) {
+        for (String name : new TreeSet<>(parameters.keySet())) {
+            if (!NAMES.contains(name)) {
+                throw new IllegalArgumentException("unknown parameter '" + name + "' (chunks-generation takes "
+                        + String.join(", ", NAMES) + ")");
+            }
+        }
+        return new ChunksGenerationParameters(whole(parameters, "centerX"), whole(parameters, "centerZ"),
+                whole(parameters, "radius"), whole(parameters, "inFlight"), whole(parameters, "warmupCenterX"),
+                whole(parameters, "warmupCenterZ"), whole(parameters, "warmupRadius"));
+    }
+
+    private static int whole(Map<String, Double> parameters, String name) {
+        Double value = parameters.get(name);
+        if (value == null) {
+            throw new IllegalArgumentException("missing parameter '" + name + "'");
+        }
+        if (value != Math.rint(value) || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("parameter '" + name + "' must be a whole number (is " + value + ")");
+        }
+        return value.intValue();
+    }
+
+    /** The chunks whose generation is measured, in spiral order. */
+    public List<ChunkCoord> measuredChunks() {
+        return ChunkSet.spiral(centerX, centerZ, radius);
+    }
+
+    /** The chunks generated before the measurement, to warm up the generator. */
+    public List<ChunkCoord> warmupChunks() {
+        return ChunkSet.spiral(warmupCenterX, warmupCenterZ, warmupRadius);
+    }
+}

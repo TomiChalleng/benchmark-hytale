@@ -5,9 +5,12 @@ import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.event.events.BootEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 /**
@@ -40,9 +43,23 @@ public final class AgentPlugin extends JavaPlugin {
             stopServer();
         });
         String version = Objects.requireNonNullElse(ManifestUtil.getVersion(), "unknown");
-        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), new HytaleWorldProbe(), this::stopServer, scheduler, version);
+        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), new HytaleWorldProbe(), NOT_YET,
+                this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
     }
+
+    /** Placeholder until the server's chunk API is wired in: chunks-generation fails with a clear error. */
+    private static final ChunkWorld NOT_YET = new ChunkWorld() {
+        @Override
+        public CompletableFuture<?> request(ChunkCoord chunk) {
+            throw new UnsupportedOperationException("chunks-generation is not wired to the server in this build yet");
+        }
+
+        @Override
+        public long generatedChunks() {
+            throw new UnsupportedOperationException("chunks-generation is not wired to the server in this build yet");
+        }
+    };
 
     private void stopServer() {
         HytaleServer.get().shutdownServer();

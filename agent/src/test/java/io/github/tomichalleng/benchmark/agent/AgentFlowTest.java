@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunConfig;
@@ -12,12 +14,10 @@ import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,10 +53,28 @@ class AgentFlowTest {
     }
 
     private AgentFlow flow(String mode, int warmupSeconds, int measurementSeconds, TickSource ticks, WorldProbe world) {
-        var scenario = new Scenario("idle", "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
-        var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        return new AgentFlow(config, ticks, world, () -> shutdowns++, scheduler, "0.7.7");
+        return flow("idle", mode, warmupSeconds, measurementSeconds, ticks, world);
     }
+
+    private AgentFlow flow(String name, String mode, int warmupSeconds, int measurementSeconds, TickSource ticks,
+            WorldProbe world) {
+        var scenario = new Scenario(name, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of());
+        var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
+        return new AgentFlow(config, ticks, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
+    }
+
+    /** The idle scenario never asks for chunks. */
+    private static final ChunkWorld NO_CHUNKS = new ChunkWorld() {
+        @Override
+        public CompletableFuture<?> request(ChunkCoord chunk) {
+            throw new AssertionError("idle must not request chunks");
+        }
+
+        @Override
+        public long generatedChunks() {
+            throw new AssertionError("idle must not count chunks");
+        }
+    };
 
     /** A tick source for tests that must never reach the measurement. */
     private static TickSamples neverRead() {
@@ -214,41 +232,16 @@ class AgentFlowTest {
         assertEquals(1, shutdowns);
     }
 
-    /** A scheduler with a fake clock: {@link #runAll()} jumps the clock to each task's time and runs it. */
-    private static final class FakeScheduler implements Scheduler {
+    // ---------- the agent runs the scenario the orchestrator names ----------
 
-        private record Pending(long atNanos, Runnable task) {
-        }
+    @Test
+    void anUnknownScenarioProducesAnError() throws Exception {
+        flow("dancing", "measure", 2, 3, AgentFlowTest::neverRead, () -> OptionalLong.of(SEED)).onServerBooted();
 
-        private final List<Pending> pending = new ArrayList<>();
-        private long now;
-
-        FakeScheduler(long startNanos) {
-            now = startNanos;
-        }
-
-        @Override
-        public long nowNanos() {
-            return now;
-        }
-
-        @Override
-        public void after(Duration delay, Runnable task) {
-            pending.add(new Pending(now + delay.toNanos(), task));
-        }
-
-        boolean isEmpty() {
-            return pending.isEmpty();
-        }
-
-        /** Runs every task in time order, including the ones scheduled by other tasks. */
-        void runAll() {
-            while (!pending.isEmpty()) {
-                pending.sort(Comparator.comparingLong(Pending::atNanos));
-                Pending next = pending.remove(0);
-                now = next.atNanos();
-                next.task().run();
-            }
-        }
+        String error = result().error();
+        assertTrue(error.contains("dancing"), error);
+        assertTrue(error.contains("idle") && error.contains("chunks-generation"), "it lists the known ones: " + error);
+        assertEquals(1, shutdowns);
+        assertTrue(scheduler.isEmpty());
     }
 }
