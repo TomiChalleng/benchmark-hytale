@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (whole-branch review fixed; first real run next)
+Last updated: 2026-12-07 (Task 11 done: first real run)
 
 ## Done
 
@@ -17,12 +17,13 @@ Last updated: 2026-12-07 (whole-branch review fixed; first real run next)
 - Task 11, piece (c) code: `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, `scenarios/idle.json`, `comparisons/noise.example.json`.
 - Decision 0005: run directories on tmpfs in quick mode.
 - Agent built against the real server 0.7.7 on the laptop.
+- First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
 - Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Task 11, piece (c), step 3: the first real run on the laptop (`prepare-world` and `quick idle`, Ctrl+C check, machine readings).
+- Decide how to fix the false throttling warning (seen in the first real run: the mean frequency of mostly idle cores falls below base at 68-69 °C).
 - Task 12, first piece: run directories on tmpfs (decision 0005), plus the review findings listed under Task 12.
 
 ## Pending on the user's side
@@ -39,4 +40,10 @@ Last updated: 2026-12-07 (whole-branch review fixed; first real run next)
 
 ## Data measured on the test machine
 
-- (none yet: server startup time, duration of each run…)
+Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G`, governor `performance`, on AC), 2026-12-07:
+
+- `bench prepare-world idle`: 12 s.
+- One `idle` run (30 s warm-up + 60 s measurement): 101-102 s, so boot plus shutdown take about 12 s.
+- `bench quick idle` (3 + 3 runs): 10 min 12 s.
+- Idle world: mean tick 0.24 ms (p99 0.41 ms, max 2-2.5 ms) against a 33 ms budget; 1801 ticks in 60 s.
+- CPU 68-69 °C during the runs; mean frequency of all 12 logical CPUs 2389-2812 MHz (base 2700).

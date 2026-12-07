@@ -363,7 +363,7 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
 - [x] Piece (b): tests, code, passing; committed.
 - [x] Piece (c), step 1: `SystemSchedulerTest` written, seen failing, approved; implement `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, the scenario and the example comparison.
 - [x] Piece (c), step 2 (the user, done 2026-12-07 with server 0.7.7): copy the server to its own folder (`Server/` and `Assets.zip`, for example `~/hytale-servers/0.7.7/`; on the test laptop `~/hytale-servers` is a symlink to the large disk), set `hytale.serverJar` to that copy, then `./gradlew build`. Expected: `BUILD SUCCESSFUL` with the agent included and its tests passing.
-- [ ] Piece (c), step 3: first real run (the user, on the laptop).
+- [x] Piece (c), step 3: first real run (the user, on the laptop, 2026-12-07): `prepare-world` 12 s; 6 runs of 102 s each, 10 min in total; all `Tick` metrics `no change` or `inconclusive`; Ctrl+C leaves no server. Finding: the throttling warning fires falsely when most cores idle (A-2, A-3 at 68-69 °C).
   1. `./gradlew :agent:shadowJar :orchestrator:installDist`.
   2. Copy `comparisons/noise.example.json` to `comparisons/noise.local.json` with A = B = the server without mods.
   3. `./bench prepare-world idle --comparison comparisons/noise.local.json --output worlds/idle`. Check in `server.log` that the server accepted the seed and the world settings (Q12).
@@ -372,7 +372,7 @@ Files: `agent/.../{HytaleTickSource,SystemScheduler,AgentPlugin}.java`, `agent/s
   6. Check that the report's machine conditions (CPU, governor, frequencies, temperature, AC power) make sense (Task 9, Step 4).
 
   Expected: 6 complete runs. The `Tick` metrics should mostly give `no change` or `inconclusive`; with 3 runs per side an occasional `likely` verdict is expected noise (Task 13 measures how often). Record the boot time and the duration of each run in `STATUS.md`.
-- [ ] Piece (c), step 4: commit `feat(agent): minimal plugin and idle scenario`.
+- [x] Piece (c), step 4: commit `feat(agent): minimal plugin and idle scenario`.
 
 ### Task 12: Focused scenario `chunks-generation`
 
