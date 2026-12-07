@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (Task 11, piece c written; real run pending)
+Last updated: 2026-12-07 (whole-branch review fixed; first real run next)
 
 ## Done
 
@@ -16,12 +16,14 @@ Last updated: 2026-12-07 (Task 11, piece c written; real run pending)
 - Task 11, pieces (a) agent pure classes and (b) world settings + `bench prepare-world`.
 - Task 11, piece (c) code: `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, `scenarios/idle.json`, `comparisons/noise.example.json`.
 - Decision 0005: run directories on tmpfs in quick mode.
+- Agent built against the real server 0.7.7 on the laptop.
+- Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Task 11, piece (c), steps 2 and 3, on the laptop: copy the server to `~/hytale-servers/0.7.7/` (a symlink to the large disk), set `hytale.serverJar`, `./gradlew build`, then the first real run (`prepare-world` and `quick idle`, Ctrl+C check, machine readings). The plugin was only type-checked here against the server's signatures.
-- Task 12, first piece: run directories on tmpfs (decision 0005).
+- Task 11, piece (c), step 3: the first real run on the laptop (`prepare-world` and `quick idle`, Ctrl+C check, machine readings).
+- Task 12, first piece: run directories on tmpfs (decision 0005), plus the review findings listed under Task 12.
 
 ## Pending on the user's side
 

@@ -39,8 +39,8 @@ With what was learned in Tasks 10 and 11 and a second look at the stable server 
 4. The first real run no longer expects zero `likely` verdicts: with 3 runs per side some are expected from noise alone (Task 13).
 5. The test laptop has a small system disk: server copies, worlds, results and the Gradle cache live on the large disk (see `STATUS.md`). The machine guide gains this and the Java requirement (a JDK 25, not only a JRE).
 6. Review focus: new tests from Task 10 added, and a sixth item for relative paths.
-8. Whole-branch review by a separate reviewer (after Task 11c): fixed the three important findings (reference worlds checked against the scenario in the agent, before quick runs and after `prepare-world`; `prepare-world` requires a clean exit and copies atomically; results save `comparison.json` and the report lists A and B) and five small ones (nearest-rank floating point, tick buffer coverage, `nanoTime` deadlines, `bench quick` refuses full-mode scenarios, guide formatting). Deferred to their tasks: see Tasks 12 and 13.
 7. Decision 0005 (the user's, after looking at other benchmarks): in quick mode, run directories live on tmpfs. It becomes the first piece of Task 12. The notes Tasks 13 and 14 write become 0006 and 0007.
+8. Whole-branch review by a separate reviewer (after Task 11c): fixed the three important findings (reference worlds checked against the scenario in the agent, before quick runs and after `prepare-world`; `prepare-world` requires a clean exit and copies atomically; results save `comparison.json` and the report lists A and B) and five small ones (nearest-rank floating point, tick buffer coverage, `nanoTime` deadlines, `bench quick` refuses full-mode scenarios, guide formatting). Deferred to their tasks: see Tasks 12 and 13.
 
 ## Global constraints
 
