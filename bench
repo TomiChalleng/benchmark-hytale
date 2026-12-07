@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Runs the orchestrator. Install it first with: ./gradlew :orchestrator:installDist
+exec "$(dirname "$0")/orchestrator/build/install/bench/bin/bench" "$@"

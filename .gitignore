@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Hypixel files: the license does not allow redistributing them
+*.jar
+*.zip
+# ...except the Gradle wrapper JAR, which belongs in the repository
+!gradle/wrapper/gradle-wrapper.jar
+
+# Machine-local data
+worlds/
+results/
+comparisons/*.local.json
