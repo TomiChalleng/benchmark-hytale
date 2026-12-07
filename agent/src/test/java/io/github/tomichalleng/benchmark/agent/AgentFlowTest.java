@@ -1,0 +1,189 @@
+package io.github.tomichalleng.benchmark.agent;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.tomichalleng.benchmark.format.JsonFormat;
+import io.github.tomichalleng.benchmark.format.Metric;
+import io.github.tomichalleng.benchmark.format.RunConfig;
+import io.github.tomichalleng.benchmark.format.RunResult;
+import io.github.tomichalleng.benchmark.format.Scenario;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * What the agent does once the server has booted. Time is fake: {@link FakeScheduler}
+ * runs the scheduled tasks at once and moves its clock forward, so the tests take no time.
+ */
+class AgentFlowTest {
+
+    private static final long MILLISECOND = 1_000_000L;
+    private static final long SECOND = 1_000_000_000L;
+    /** The fake clock's value when the server boots. */
+    private static final long BOOT = 1_000 * SECOND;
+
+    @TempDir
+    Path temp;
+
+    private Path resultFile;
+    private final FakeScheduler scheduler = new FakeScheduler(BOOT);
+    private int shutdowns;
+
+    @BeforeEach
+    void setUp() {
+        resultFile = temp.resolve("result.json");
+    }
+
+    private AgentFlow flow(String mode, int warmupSeconds, int measurementSeconds, TickSource ticks) {
+        var scenario = new Scenario("idle", "quick", "worlds/idle", 1L, warmupSeconds, measurementSeconds, 3, 0.05, Map.of());
+        var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
+        return new AgentFlow(config, ticks, () -> shutdowns++, scheduler, "0.7.7");
+    }
+
+    /**
+     * One tick every 100 ms during the first 6 s after boot. Ticks inside
+     * [boot + 2 s, boot + 5 s] last 10 ms; the others, 50 ms.
+     */
+    private static TickSamples ticks() {
+        long[] timestamps = new long[61];
+        long[] durations = new long[61];
+        for (int i = 0; i < 61; i++) {
+            timestamps[i] = BOOT + i * 100 * MILLISECOND;
+            boolean inside = timestamps[i] >= BOOT + 2 * SECOND && timestamps[i] <= BOOT + 5 * SECOND;
+            durations[i] = (inside ? 10 : 50) * MILLISECOND;
+        }
+        return new TickSamples(timestamps, durations);
+    }
+
+    private RunResult result() throws Exception {
+        return JsonFormat.readResult(Files.readString(resultFile));
+    }
+
+    private static double metric(RunResult result, String name) {
+        return result.metrics().stream().filter(m -> m.name().equals(name)).findFirst().map(Metric::value).orElseThrow();
+    }
+
+    @Test
+    void normalFlowWritesAndShutsDown() throws Exception {
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        assertFalse(Files.exists(resultFile), "nothing is written before the window ends");
+        assertEquals(0, shutdowns);
+
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals("idle", result.scenario());
+        assertEquals("0.7.7", result.hytaleVersion());
+        assertEquals(3.0, result.measuredSeconds(), 1e-9);
+        assertEquals(31, metric(result, "ticks_measured")); // boot + 2.0 s, 2.1 s, ..., 5.0 s
+        assertEquals(10, metric(result, "tick_max_ms"));    // no tick from outside the window
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void unavailableTickSourceProducesAResultWithAnError() throws Exception {
+        flow("measure", 2, 3, () -> {
+            throw new TickSourceUnavailableException("getBufferedTickLengthMetricSet not found");
+        }).onServerBooted();
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertTrue(result.error().contains("getBufferedTickLengthMetricSet not found"), result.error());
+        assertEquals(List.of(), result.metrics());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void anUnexpectedExceptionProducesAResultWithAnError() throws Exception {
+        flow("measure", 2, 3, () -> {
+            throw new IllegalStateException("world thread is gone");
+        }).onServerBooted();
+        scheduler.runAll();
+
+        assertTrue(result().error().contains("world thread is gone"), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void anEmptyWindowProducesAnError() throws Exception {
+        // The server kept only ticks from before the window.
+        TickSamples old = new TickSamples(new long[] {BOOT}, new long[] {10 * MILLISECOND});
+        flow("measure", 2, 3, () -> old).onServerBooted();
+        scheduler.runAll();
+
+        assertTrue(result().error().contains("no ticks"), result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void measurementLongerThan290SecondsProducesAnError() throws Exception {
+        flow("measure", 10, 300, AgentFlowTest::ticks).onServerBooted();
+
+        // No waiting: the error is written and the server shut down right away.
+        assertTrue(result().error().contains("290"), result().error());
+        assertEquals(1, shutdowns);
+        assertTrue(scheduler.isEmpty());
+    }
+
+    @Test
+    void prepareModeWritesAnEmptyResultAndShutsDown() throws Exception {
+        flow("prepare", 10, 60, () -> {
+            throw new AssertionError("prepare mode must not measure");
+        }).onServerBooted();
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals(List.of(), result.metrics());
+        assertEquals(1, shutdowns);
+        assertTrue(scheduler.isEmpty());
+    }
+
+    /** A scheduler with a fake clock: {@link #runAll()} jumps the clock to each task's time and runs it. */
+    private static final class FakeScheduler implements Scheduler {
+
+        private record Pending(long atNanos, Runnable task) {
+        }
+
+        private final List<Pending> pending = new ArrayList<>();
+        private long now;
+
+        FakeScheduler(long startNanos) {
+            now = startNanos;
+        }
+
+        @Override
+        public long nowNanos() {
+            return now;
+        }
+
+        @Override
+        public void after(Duration delay, Runnable task) {
+            pending.add(new Pending(now + delay.toNanos(), task));
+        }
+
+        boolean isEmpty() {
+            return pending.isEmpty();
+        }
+
+        /** Runs every task in time order, including the ones scheduled by other tasks. */
+        void runAll() {
+            while (!pending.isEmpty()) {
+                pending.sort(Comparator.comparingLong(Pending::atNanos));
+                Pending next = pending.remove(0);
+                now = next.atNanos();
+                next.task().run();
+            }
+        }
+    }
+}
