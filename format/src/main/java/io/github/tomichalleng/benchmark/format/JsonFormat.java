@@ -43,6 +43,10 @@ public final class JsonFormat {
         return toJson(config);
     }
 
+    public static String write(ComparisonSpec comparison) {
+        return toJson(comparison);
+    }
+
     public static RunResult readResult(String json) throws InvalidFormatException {
         RunResult result = fromJson(json, RunResult.class, "result");
         if (result.schemaVersion() != RunResult.SCHEMA_VERSION) {

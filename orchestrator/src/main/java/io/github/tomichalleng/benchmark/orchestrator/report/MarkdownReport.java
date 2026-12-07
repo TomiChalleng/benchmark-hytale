@@ -1,5 +1,7 @@
 package io.github.tomichalleng.benchmark.orchestrator.report;
 
+import io.github.tomichalleng.benchmark.format.ComparisonSpec;
+import io.github.tomichalleng.benchmark.format.ConfigurationSpec;
 import io.github.tomichalleng.benchmark.format.MachineConditions;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Interval;
@@ -36,11 +38,12 @@ public final class MarkdownReport {
 
     /**
      * @param scenario   the scenario (its name, mode and world settings are printed)
+     * @param comparison what A and B were
      * @param metrics    one comparison per metric, already in the order they should appear
      * @param runs       the runs, in the order they were executed
      * @param parameters the statistical settings
      */
-    public static String generate(Scenario scenario, List<MetricComparison> metrics,
+    public static String generate(Scenario scenario, ComparisonSpec comparison, List<MetricComparison> metrics,
             List<RunRecord> runs, StatisticsParameters parameters) {
         StringBuilder out = new StringBuilder();
         out.append("# Report: ").append(scenario.name()).append(" (").append(scenario.mode()).append(")\n");
@@ -48,6 +51,7 @@ public final class MarkdownReport {
         appendSummary(out, metrics);
         appendMetricGroups(out, metrics);
         appendMachineConditions(out, runs);
+        appendConfigurations(out, comparison);
         appendParameters(out, parameters, scenario);
         return out.toString();
     }
@@ -105,6 +109,24 @@ public final class MarkdownReport {
                     format("%.0f", c.meanFrequencyMhz()), format("%.0f", c.baseFrequencyMhz()),
                     format("%.1f", c.maxTemperatureC()), yesNo(c.onAcPower()));
         }
+    }
+
+    private static void appendConfigurations(StringBuilder out, ComparisonSpec comparison) {
+        startSection(out, "Configurations");
+        out.append("| Side | Name | Server | Assets | Mods | Early mods | Hyinit | JVM arguments |\n");
+        out.append("|---|---|---|---|---|---|---|---|\n");
+        configurationRow(out, "A", comparison.a());
+        configurationRow(out, "B", comparison.b());
+    }
+
+    private static void configurationRow(StringBuilder out, String side, ConfigurationSpec c) {
+        row(out, side, c.name(), c.serverJar(), c.assets(), list(c.mods(), ", "), list(c.earlyMods(), ", "),
+                text(c.hyinitJar()), list(c.jvmArgs(), " "));
+    }
+
+    /** The items joined, or "none". */
+    private static String list(List<String> items, String separator) {
+        return items.isEmpty() ? "none" : String.join(separator, items);
     }
 
     private static void appendParameters(StringBuilder out, StatisticsParameters p, Scenario scenario) {

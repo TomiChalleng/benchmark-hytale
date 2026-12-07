@@ -193,6 +193,17 @@ class JsonFormatTest {
     // ---------- comparisons/<name>.json: written by the user, describes A and B ----------
 
     @Test
+    void comparisonRoundTrip() throws Exception {
+        // Saved with the results, so a report always says what A and B were.
+        var comparison = new ComparisonSpec(
+                new ConfigurationSpec("vanilla", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
+                        List.of(), List.of(), null, List.of("-Xmx4G")),
+                new ConfigurationSpec("patched", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
+                        List.of("/mods/MyMod.jar"), List.of("/early/Patch.jar"), "/srv/0.7.7/Server/Hyinit.jar", List.of()));
+        assertEquals(comparison, JsonFormat.readComparison(JsonFormat.write(comparison)));
+    }
+
+    @Test
     void readsTheContractComparison() throws Exception {
         String json = """
                 {

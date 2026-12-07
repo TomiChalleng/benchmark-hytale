@@ -36,6 +36,13 @@
 | A-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
 | B-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
 
+## Configurations
+
+| Side | Name | Server | Assets | Mods | Early mods | Hyinit | JVM arguments |
+|---|---|---|---|---|---|---|---|
+| A | vanilla | /srv/0.7.7/Server/HytaleServer.jar | /srv/0.7.7/Assets.zip | none | none | — | -Xms4G -Xmx4G |
+| B | with-my-mod | /srv/0.7.7/Server/HytaleServer.jar | /srv/0.7.7/Assets.zip | /mods/MyMod.jar, /mods/Lib.jar | none | — | none |
+
 ## Parameters
 
 - Runs per side: 3

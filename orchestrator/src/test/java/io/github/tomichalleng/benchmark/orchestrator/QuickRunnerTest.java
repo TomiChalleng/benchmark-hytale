@@ -133,6 +133,20 @@ class QuickRunnerTest {
     }
 
     @Test
+    void theComparisonIsSavedWithTheResults() throws Exception {
+        // Weeks later, the results must still say what A and B were.
+        Path dir = runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar);
+
+        var saved = JsonFormat.readComparison(Files.readString(dir.resolve("comparison.json")));
+        assertEquals("vanilla", saved.a().name());
+        assertEquals("patched", saved.b().name());
+        assertEquals(temp.resolve("HytaleServer.jar").toString(), saved.a().serverJar());
+        String report = Files.readString(dir.resolve("report.md"));
+        assertTrue(report.contains("| A | vanilla |"), report);
+        assertTrue(report.contains("| B | patched |"), report);
+    }
+
+    @Test
     void relativeResultsRootStillGivesAbsolutePaths() throws Exception {
         // Main passes "results". The server runs inside its run directory, so a
         // relative path in its command or in benchmark-agent.json would point elsewhere.

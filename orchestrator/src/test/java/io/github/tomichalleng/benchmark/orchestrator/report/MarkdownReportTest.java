@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.tomichalleng.benchmark.format.ComparisonSpec;
+import io.github.tomichalleng.benchmark.format.ConfigurationSpec;
 import io.github.tomichalleng.benchmark.format.MachineConditions;
 import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
@@ -29,6 +31,12 @@ class MarkdownReportTest {
     private static final Scenario SCENARIO = new Scenario("chunks-generation", "quick", "worlds/chunks-generation",
             1L, 15, 120, 3, 0.05, Map.of(),
             Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false));
+
+    private static final ComparisonSpec CONFIGURATIONS = new ComparisonSpec(
+            new ConfigurationSpec("vanilla", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
+                    List.of(), List.of(), null, List.of("-Xms4G", "-Xmx4G")),
+            new ConfigurationSpec("with-my-mod", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
+                    List.of("/mods/MyMod.jar", "/mods/Lib.jar"), List.of(), null, List.of()));
 
     private static final StatisticsParameters PARAMETERS = new StatisticsParameters(10_000, 0.95, 42L, 0.05, 3);
 
@@ -65,7 +73,7 @@ class MarkdownReportTest {
 
     @Test
     void reportMatchesTheExpectedOne() throws IOException {
-        assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS));
+        assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, RUNS, PARAMETERS));
     }
 
     @Test
@@ -74,7 +82,7 @@ class MarkdownReportTest {
         try {
             // In German (as in Spanish) the decimal separator is a comma.
             Locale.setDefault(Locale.GERMANY);
-            assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS));
+            assertEquals(expectedReport(), MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, RUNS, PARAMETERS));
         } finally {
             Locale.setDefault(original);
         }
@@ -82,18 +90,18 @@ class MarkdownReportTest {
 
     @Test
     void summaryListsOnlyTheVerdictsPresent() {
-        String report = MarkdownReport.generate(SCENARIO, List.of(METRICS.get(1)), RUNS, PARAMETERS);
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, List.of(METRICS.get(1)), RUNS, PARAMETERS);
         assertTrue(report.contains("- **No change:** tick_p95_ms"), report);
         assertFalse(report.contains("improvement:"), report);
     }
 
     @Test
     void warningsAppearAtTheTopOnlyWhenThereAreSome() {
-        String withWarnings = MarkdownReport.generate(SCENARIO, METRICS, RUNS, PARAMETERS);
+        String withWarnings = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(withWarnings.indexOf("## Warnings") < withWarnings.indexOf("## Summary"));
 
         List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
-        String withoutWarnings = MarkdownReport.generate(SCENARIO, METRICS, cleanRuns, PARAMETERS);
+        String withoutWarnings = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, cleanRuns, PARAMETERS);
         assertFalse(withoutWarnings.contains("## Warnings"));
     }
 
@@ -101,14 +109,14 @@ class MarkdownReportTest {
     void noWorldSettingsSaysNone() {
         var allOn = new Scenario("chunks-generation-all-on", "quick", "worlds/chunks-generation-all-on",
                 1L, 15, 120, 3, 0.05, Map.of(), Map.of());
-        String report = MarkdownReport.generate(allOn, METRICS, RUNS, PARAMETERS);
+        String report = MarkdownReport.generate(allOn, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- World settings: none\n"), report);
     }
 
     @Test
     void unavailableValuesAreShownAsADash() {
         var unknown = new MachineConditions(null, null, null, null, null, null, List.of());
-        String report = MarkdownReport.generate(SCENARIO, METRICS,
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS,
                 List.of(run("A", 1, unknown)), PARAMETERS);
         assertTrue(report.contains("| A-1 | 0.7.7 | 25.0.1 | — | — | — | — | — | — |"), report);
     }

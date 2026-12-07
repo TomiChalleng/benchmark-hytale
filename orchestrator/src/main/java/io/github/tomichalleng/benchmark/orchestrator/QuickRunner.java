@@ -1,5 +1,7 @@
 package io.github.tomichalleng.benchmark.orchestrator;
 
+import io.github.tomichalleng.benchmark.format.ComparisonSpec;
+import io.github.tomichalleng.benchmark.format.ConfigurationSpec;
 import io.github.tomichalleng.benchmark.format.InvalidFormatException;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.MachineConditions;
@@ -41,6 +43,7 @@ import java.util.List;
  * results/2026-12-07_101500-idle/
  *   A-1/   result.json, conditions.json, server.log, benchmark-agent.json
  *   B-1/   ...
+ *   comparison.json   what A and B were
  *   report.md
  * </pre>
  *
@@ -60,6 +63,7 @@ public final class QuickRunner {
     static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
     private static final String CONDITIONS = "conditions.json";
     private static final String REPORT = "report.md";
+    private static final String COMPARISON = "comparison.json";
 
     private final Path resultsRoot;
     private final CommandFactory commands;
@@ -110,6 +114,7 @@ public final class QuickRunner {
         Files.createDirectories(resultsRoot);
         Path dir = Files.createDirectory(
                 resultsRoot.resolve(LocalDateTime.now().format(DIRECTORY_TIME) + "-" + scenario.name()));
+        Files.writeString(dir.resolve(COMPARISON), JsonFormat.write(spec(comparison)));
         Duration limit = Duration.ofSeconds(scenario.warmupSeconds() + scenario.measurementSeconds())
                 .plus(BOOT_AND_SHUTDOWN);
 
@@ -150,6 +155,7 @@ public final class QuickRunner {
     public static Path compare(Path resultsDir) throws RunFailedException, IOException, InvalidFormatException {
         Path agentConfig = resultsDir.resolve("A-1").resolve(RunDirectory.AGENT_CONFIG_NAME);
         Scenario scenario = JsonFormat.readRunConfig(Files.readString(agentConfig)).scenario();
+        ComparisonSpec comparison = JsonFormat.readComparison(Files.readString(resultsDir.resolve(COMPARISON)));
 
         List<RunRecord> runs = new ArrayList<>();
         for (PlannedRun run : RunPlan.abba(scenario.runsPerSide())) {
@@ -163,8 +169,22 @@ public final class QuickRunner {
                 scenario.runsPerSide());
 
         Path report = resultsDir.resolve(REPORT);
-        Files.writeString(report, MarkdownReport.generate(scenario, metrics, runs, parameters));
+        Files.writeString(report, MarkdownReport.generate(scenario, comparison, metrics, runs, parameters));
         return report;
+    }
+
+    /** The comparison as it is saved: every path absolute, as it was checked. */
+    private static ComparisonSpec spec(Comparison comparison) {
+        return new ComparisonSpec(spec(comparison.a()), spec(comparison.b()));
+    }
+
+    private static ConfigurationSpec spec(Configuration c) {
+        return new ConfigurationSpec(c.name(), c.serverJar().toString(), c.assets().toString(), strings(c.mods()),
+                strings(c.earlyMods()), c.hyinitJar() == null ? null : c.hyinitJar().toString(), c.jvmArgs());
+    }
+
+    private static List<String> strings(List<Path> paths) {
+        return paths.stream().map(Path::toString).toList();
     }
 
     // ---------- one run ----------
