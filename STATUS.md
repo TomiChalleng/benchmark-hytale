@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (Task 11 done: first real run)
+Last updated: 2026-12-07 (Task 12, first piece: tmpfs)
 
 ## Done
 
@@ -17,14 +17,16 @@ Last updated: 2026-12-07 (Task 11 done: first real run)
 - Task 11, piece (c) code: `SystemScheduler`, `HytaleTickSource`, `AgentPlugin`, `manifest.json`, `scenarios/idle.json`, `comparisons/noise.example.json`.
 - Decision 0005: run directories on tmpfs in quick mode.
 - Agent built against the real server 0.7.7 on the laptop.
+- Throttling warning now uses the CPU's thermal throttle counters (present on the laptop).
+- Task 12, first piece: runs on tmpfs (`/dev/shm/benchmark-hytale`, option `--work-dir`), report lists the scenario's details.
 - First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
 - Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Decide how to fix the false throttling warning (seen in the first real run: the mean frequency of mostly idle cores falls below base at 68-69 °C).
-- Task 12, first piece: run directories on tmpfs (decision 0005), plus the review findings listed under Task 12.
+- Task 12, the `chunks-generation` scenario itself: `ChunkCoord`, `ChunkSet`, `ChunkRequester`, `GenerationDriver`, `HytaleChunkRequester`, `ChunksGenerationScenario`, `scenarios/chunks-generation.json`; `AgentFlow` chooses the scenario by name.
+- Optional for the user: repeat `./bench quick idle` once to see the tmpfs runs and the new throttling check in a real report.
 
 ## Pending on the user's side
 
