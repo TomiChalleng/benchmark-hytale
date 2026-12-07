@@ -23,7 +23,7 @@ sudo archlinux-java set java-25-openjdk
    Check it with `cpupower frequency-info --policy`. (`bench` warns when the governor is anything else.)
 3. **Close heavy programs:** browser, game client, IDE indexing, file sync, backups.
 4. **Do not use the computer while the benchmark runs.** Even moving windows uses CPU.
-5. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU stays below its base frequency for 10 s, `bench` warns about *possible throttling*.
+5. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle.
 
 ## Keep a fixed copy of each server version
 

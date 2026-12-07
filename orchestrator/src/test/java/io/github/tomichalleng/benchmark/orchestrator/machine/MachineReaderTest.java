@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -45,6 +46,39 @@ class MachineReaderTest {
         assertEquals(Optional.of(true), system.reader().onAcPower());
         system.write(system.sys, "class/power_supply/ACAD/online", "0\n");
         assertEquals(Optional.of(false), system.reader().onAcPower());
+    }
+
+    @Test
+    void throttleEventsAddEveryCoreAndThePackageOnce() throws Exception {
+        FakeSystem system = new FakeSystem(temp).typicalLaptop()
+                .write(cpuFolder(), "cpu0/thermal_throttle/core_throttle_count", "2\n")
+                .write(cpuFolder(), "cpu1/thermal_throttle/core_throttle_count", "3\n")
+                // Every CPU of a package shows the same package counter: it counts once.
+                .write(cpuFolder(), "cpu0/thermal_throttle/package_throttle_count", "5\n")
+                .write(cpuFolder(), "cpu1/thermal_throttle/package_throttle_count", "5\n");
+        assertEquals(OptionalLong.of(10), system.reader().throttleEvents());
+    }
+
+    @Test
+    void noThrottleCountersGiveEmpty() throws Exception {
+        assertEquals(OptionalLong.empty(), new FakeSystem(temp).typicalLaptop().reader().throttleEvents());
+    }
+
+    @Test
+    void samplerWarnsWhenTheThrottleCountersRise() throws Exception {
+        FakeSystem system = new FakeSystem(temp).typicalLaptop()
+                .write(cpuFolder(), "cpu0/thermal_throttle/core_throttle_count", "0\n");
+        MachineConditions conditions;
+        try (MachineSampler sampler = MachineSampler.start(system.reader(), Duration.ofMillis(20))) {
+            system.write(cpuFolder(), "cpu0/thermal_throttle/core_throttle_count", "4\n"); // during the run
+            conditions = sampler.finish();
+        }
+        assertEquals(List.of("the CPU throttled 4 times during the run (thermal throttle counters)"), conditions.warnings());
+    }
+
+    /** The folder of the CPUs inside the fake /sys, relative to the FakeSystem root. */
+    private Path cpuFolder() {
+        return temp.resolve("sys/devices/system/cpu");
     }
 
     @Test

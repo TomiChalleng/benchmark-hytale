@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import java.util.stream.Stream;
 
 /**
@@ -71,6 +72,32 @@ public final class MachineReader {
         return OptionalDouble.empty();
     }
 
+    /**
+     * How many times the CPU has throttled itself for temperature since boot: the core
+     * counter of every CPU plus the package counter, which every CPU of the package
+     * shows and is therefore read once, from cpu0. Empty if the machine has no such
+     * counters (they come from Intel's thermal driver).
+     */
+    public OptionalLong throttleEvents() {
+        long total = 0;
+        boolean found = false;
+        for (Path cpu : list(sys.resolve("devices/system/cpu"))) {
+            if (cpu.getFileName().toString().matches("cpu[0-9]+")) {
+                OptionalLong core = readLong(cpu.resolve("thermal_throttle/core_throttle_count"));
+                if (core.isPresent()) {
+                    total += core.getAsLong();
+                    found = true;
+                }
+            }
+        }
+        OptionalLong pkg = readLong(sys.resolve("devices/system/cpu/cpu0/thermal_throttle/package_throttle_count"));
+        if (pkg.isPresent()) {
+            total += pkg.getAsLong();
+            found = true;
+        }
+        return found ? OptionalLong.of(total) : OptionalLong.empty();
+    }
+
     /** Whether a mains supply is online; empty if the machine has no mains entry (for example, a desktop). */
     public Optional<Boolean> onAcPower() {
         boolean foundMains = false;
@@ -92,6 +119,14 @@ public final class MachineReader {
             return Optional.of(Files.readString(file).trim());
         } catch (IOException e) {
             return Optional.empty();
+        }
+    }
+
+    private static OptionalLong readLong(Path file) {
+        try {
+            return readTrimmed(file).map(text -> OptionalLong.of(Long.parseLong(text))).orElse(OptionalLong.empty());
+        } catch (NumberFormatException e) {
+            return OptionalLong.empty();
         }
     }
 

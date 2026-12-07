@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -16,6 +17,8 @@ import java.util.concurrent.TimeUnit;
 public final class MachineSampler implements AutoCloseable {
 
     private final MachineReader reader;
+    /** The throttle counters when the run started. */
+    private final OptionalLong throttleAtStart;
     private final ScheduledExecutorService executor;
     // Written by the background thread and read by the caller: every access is synchronized on "this".
     private final List<Double> frequencies = new ArrayList<>();
@@ -23,6 +26,7 @@ public final class MachineSampler implements AutoCloseable {
 
     private MachineSampler(MachineReader reader) {
         this.reader = reader;
+        this.throttleAtStart = reader.throttleEvents();
         this.executor = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "machine-sampler");
             thread.setDaemon(true); // never keeps the program alive on its own
@@ -61,6 +65,10 @@ public final class MachineSampler implements AutoCloseable {
         OptionalDouble base = reader.baseFrequencyMhz();
         var onAcPower = reader.onAcPower();
         var governor = reader.governor();
+        OptionalLong throttleAtEnd = reader.throttleEvents();
+        OptionalLong throttled = throttleAtStart.isPresent() && throttleAtEnd.isPresent()
+                ? OptionalLong.of(throttleAtEnd.getAsLong() - throttleAtStart.getAsLong())
+                : OptionalLong.empty();
         return new MachineConditions(
                 reader.cpuModel().orElse(null),
                 governor.orElse(null),
@@ -68,7 +76,7 @@ public final class MachineSampler implements AutoCloseable {
                 boxed(base),
                 boxed(maxTemperature),
                 onAcPower.orElse(null),
-                NoiseWarnings.evaluate(onAcPower, governor, frequencySamples, base));
+                NoiseWarnings.evaluate(onAcPower, governor, frequencySamples, base, throttled));
     }
 
     /** Stops the background thread; waits briefly for a sample in progress. Safe to call more than once. */
