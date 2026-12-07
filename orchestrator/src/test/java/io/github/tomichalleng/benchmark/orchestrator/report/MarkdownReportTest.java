@@ -30,7 +30,8 @@ class MarkdownReportTest {
 
     private static final Scenario SCENARIO = new Scenario("chunks-generation", "quick", "worlds/chunks-generation",
             1L, 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0, "centerX", 200.5),
-            Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false), List.of());
+            Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false),
+            List.of("tick_max_ms"));
 
     private static final ComparisonSpec CONFIGURATIONS = new ComparisonSpec(
             new ConfigurationSpec("vanilla", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
@@ -43,6 +44,8 @@ class MarkdownReportTest {
     private static final List<MetricComparison> METRICS = List.of(
             new MetricComparison("generation_total_ms", "Chunks", "ms", LOWER_IS_BETTER,
                     1000.0, 900.0, new Interval(-100, -130, -70), Verdict.LIKELY_IMPROVEMENT),
+            new MetricComparison("tick_max_ms", "Tick", "ms", LOWER_IS_BETTER,
+                    150.0, 180.0, new Interval(30, -50, 120), Verdict.NOT_JUDGED),
             new MetricComparison("tick_p95_ms", "Tick", "ms", LOWER_IS_BETTER,
                     12.5, 12.6, new Interval(0.1, -0.3, 0.4), Verdict.NO_CHANGE),
             new MetricComparison("ticks_over_budget", "Tick", "ticks", LOWER_IS_BETTER,
@@ -90,7 +93,8 @@ class MarkdownReportTest {
 
     @Test
     void summaryListsOnlyTheVerdictsPresent() {
-        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, List.of(METRICS.get(1)), RUNS, PARAMETERS);
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS,
+                METRICS.stream().filter(m -> m.name().equals("tick_p95_ms")).toList(), RUNS, PARAMETERS);
         assertTrue(report.contains("- **No change:** tick_p95_ms"), report);
         assertFalse(report.contains("improvement:"), report);
     }
@@ -110,6 +114,13 @@ class MarkdownReportTest {
         var idle = new Scenario("idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- Scenario parameters: none\n"), report);
+    }
+
+    @Test
+    void noMetricsWithoutVerdictSaysNone() {
+        var idle = new Scenario("idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+        assertTrue(report.contains("- Metrics without a verdict: none\n"), report);
     }
 
     @Test

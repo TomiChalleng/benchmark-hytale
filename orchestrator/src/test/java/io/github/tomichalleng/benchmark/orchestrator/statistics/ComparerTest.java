@@ -12,6 +12,7 @@ import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunResult;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** Groups the runs by metric and side, and produces one comparison per metric. */
@@ -19,7 +20,7 @@ class ComparerTest {
 
     private static final MachineConditions CONDITIONS =
             new MachineConditions("cpu", "performance", null, null, null, true, List.of());
-    private static final Comparer COMPARER = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false);
+    private static final Comparer COMPARER = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of());
 
     private static RunRecord run(String side, int index, String scenario, String error, Metric... metrics) {
         var result = new RunResult(1, scenario, "0.7.7", "25.0.1", 40, List.of(metrics), error);
@@ -63,6 +64,37 @@ class ComparerTest {
         assertEquals(Verdict.MISSING_IN_A, x.verdict());
         assertNull(x.interval());
         assertNull(x.medianA());
+    }
+
+    @Test
+    void aMetricWithoutVerdictKeepsItsMediansAndIntervalButIsNotJudged() {
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_p95_ms"));
+        MetricComparison c = comparer.compare(threeAndThree()).get(0);
+        assertEquals(11.0, c.medianA());
+        assertEquals(21.0, c.medianB());
+        assertEquals(new Interval(10, 8, 12), c.interval());
+        assertEquals(Verdict.NOT_JUDGED, c.verdict());
+    }
+
+    @Test
+    void aMetricWithoutVerdictOnOnlyOneSideIsStillMissing() {
+        // "Missing" says more than "not judged": a side does not measure it at all.
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("x"));
+        Metric extra = new Metric("x", "Tick", "ms", LOWER_IS_BETTER, 1);
+        List<RunRecord> runs = List.of(
+                run("A", 1, p95(10)), run("B", 1, p95(20), extra), run("B", 2, p95(21), extra),
+                run("A", 2, p95(11)), run("A", 3, p95(12)), run("B", 3, p95(22), extra));
+        MetricComparison x = comparer.compare(runs).stream().filter(c -> c.name().equals("x")).findFirst().orElseThrow();
+        assertEquals(Verdict.MISSING_IN_A, x.verdict());
+    }
+
+    @Test
+    void aMetricWithoutVerdictThatNoRunReportsFails() {
+        // A typo in the scenario would otherwise leave the noisy metric judged, silently.
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_max_ms"));
+        var e = assertThrows(IllegalArgumentException.class, () -> comparer.compare(threeAndThree()));
+        assertTrue(e.getMessage().contains("metricsWithoutVerdict") && e.getMessage().contains("tick_max_ms"),
+                e.getMessage());
     }
 
     @Test

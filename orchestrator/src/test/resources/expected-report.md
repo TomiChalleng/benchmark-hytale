@@ -9,6 +9,7 @@
 - **Likely improvement:** generation_total_ms
 - **Likely regression:** ticks_over_budget
 - **No change:** tick_p95_ms
+- **Not judged:** tick_max_ms
 - **Missing in B:** x_ms
 
 ## Chunks
@@ -21,6 +22,7 @@
 
 | Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |
 |---|---|---|---|---|---|---|
+| tick_max_ms | ms | 150.00 | 180.00 | +30.00 (+20.0 %) | [-50.00, +120.00] | not judged |
 | tick_p95_ms | ms | 12.50 | 12.60 | +0.10 (+0.8 %) | [-0.30, +0.40] | no change |
 | ticks_over_budget | ticks | 0.00 | 2.00 | +2.00 | [+1.00, +3.00] | likely regression |
 | x_ms | ms | 3.00 | — | — | — | missing in B |
@@ -47,6 +49,7 @@
 
 - Runs per side: 3
 - Relative threshold: 5.0 %
+- Metrics without a verdict: tick_max_ms
 - Bootstrap: 10000 resamples, 95 % confidence, seed 42
 - Scenario: warm-up 15 s, measurement 120 s, seed 1, reference world worlds/chunks-generation
 - Scenario parameters: centerX=200.5, inFlight=8, radius=8

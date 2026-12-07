@@ -30,7 +30,7 @@ public final class MarkdownReport {
     private static final List<Verdict> SUMMARY_ORDER = List.of(
             Verdict.IMPROVEMENT, Verdict.LIKELY_IMPROVEMENT,
             Verdict.REGRESSION, Verdict.LIKELY_REGRESSION,
-            Verdict.NO_CHANGE, Verdict.INCONCLUSIVE,
+            Verdict.NO_CHANGE, Verdict.INCONCLUSIVE, Verdict.NOT_JUDGED,
             Verdict.MISSING_IN_A, Verdict.MISSING_IN_B);
 
     private MarkdownReport() {
@@ -133,6 +133,7 @@ public final class MarkdownReport {
         startSection(out, "Parameters");
         out.append("- Runs per side: ").append(p.runsPerSide()).append('\n');
         out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
+        out.append("- Metrics without a verdict: ").append(list(scenario.metricsWithoutVerdict(), ", ")).append('\n');
         out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
                 p.resamples(), 100 * p.level(), p.seed()));
         out.append("- Scenario: warm-up ").append(scenario.warmupSeconds()).append(" s, measurement ")

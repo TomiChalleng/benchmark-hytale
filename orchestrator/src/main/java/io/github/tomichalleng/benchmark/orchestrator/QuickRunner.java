@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Runs a whole comparison: every run of the ABBA plan, one after the other, and
@@ -195,7 +196,8 @@ public final class QuickRunner {
         }
 
         boolean quickMode = scenario.mode().equals("quick");
-        Comparer comparer = new Comparer(new Bootstrap(RESAMPLES, LEVEL, SEED), scenario.relativeThreshold(), quickMode);
+        Comparer comparer = new Comparer(new Bootstrap(RESAMPLES, LEVEL, SEED), scenario.relativeThreshold(), quickMode,
+                Set.copyOf(scenario.metricsWithoutVerdict()));
         List<MetricComparison> metrics = comparer.compare(runs);
         var parameters = new StatisticsParameters(RESAMPLES, LEVEL, SEED, scenario.relativeThreshold(),
                 scenario.runsPerSide());
