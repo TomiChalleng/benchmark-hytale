@@ -26,7 +26,7 @@ Last updated: 2026-12-07 (Task 12, the `chunks-generation` scenario's code)
 
 ## Next
 
-- Task 12, step 5 (the user, on the laptop): build, `bench prepare-world chunks-generation`, `bench quick chunks-generation`; adjust `radius` so the measured generation takes 30-45 s; record the durations below.
+- Task 12, step 5 (the user, on the laptop): choose `radius` by the measured noise (user decision: quality comes first, the 5-minute target is only a preference). Next: `./bench quick chunks-generation` with `radius: 24` and `warmupRadius: 8`, then the coefficient of variation of each metric compared with `radius: 8`; maybe `radius: 32` after that.
 - Then Task 13 (noise test and quick-mode calibration) and Task 14 (sensitivity check, close plan 1), and a whole-branch review of the commits after `af1fdc7`.
 
 ## Pending on the user's side
@@ -50,3 +50,5 @@ Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G`, governor `performance
 - `bench quick idle` (3 + 3 runs): 10 min 12 s.
 - Idle world: mean tick 0.24 ms (p99 0.41 ms, max 2-2.5 ms) against a 33 ms budget; 1801 ticks in 60 s.
 - CPU 68-69 °C during the runs; mean frequency of all 12 logical CPUs 2389-2812 MHz (base 2700).
+- `bench prepare-world chunks-generation`: 12 s.
+- `bench quick chunks-generation` with `radius: 8` (289 chunks), `warmupRadius: 4`: 6 runs of 31-32 s, 3 min 11 s in total. Generation 4.7 s (about 16 ms per chunk, p50 66 ms per chunk); ticks during generation: mean 1.3 ms, max 6-7 ms, none over budget; CPU 72-79 °C. Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `tick_mean_ms` 8.3 %, `tick_p50_ms` 9.3 %, `tick_p95_ms` 8.1 %, `tick_p99_ms` 17.8 %, `tick_max_ms` 16.9 %.

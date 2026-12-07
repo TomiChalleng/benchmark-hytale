@@ -56,7 +56,7 @@ It is an open-source project (MIT license) and also a learning project. The user
 ## 4. v1 success criteria [proposal]
 
 1. **Noise test:** comparing the server without mods against itself must give "no change" or "inconclusive" on every metric, in both quick and full mode.
-2. **Useful quick mode:** each focused scenario finishes in about 5 minutes on the test machine.
+2. **Useful quick mode:** each focused scenario finishes in about 5 minutes on the test machine. Quality comes first (user decision, 2026-12-07): if the noise test needs longer runs or more of them, quick mode takes longer; the time target is never a reason to shrink a scenario.
 3. **Sensitivity test:** comparing the normal server against one with a known change (for example, the simulation distance halved) must detect the improvement and attribute it to the right subsystem.
 
 ## 5. Constraints
@@ -117,7 +117,7 @@ Decided by the user: two modes.
 **Quick mode.** For the daily development loop: you change a few lines and want to know right away whether something changed.
 
 - Runs **a single focused scenario** chosen by the user, for example `bench quick ai`.
-- **Target duration: about 5 minutes.** Decided by the user.
+- **Target duration: about 5 minutes.** Decided by the user. It is a preference, not a limit: quality comes first (user decision, 2026-12-07), so a scenario's size and the number of runs are chosen by the measured noise, and quick mode takes longer if they need it.
 - **Each focused scenario stresses a single subsystem and keeps the rest still.** That means less noise, so fewer and shorter runs are enough. **[proposal]**
   - `chunks-generation`: generate a fixed set of new chunks.
   - `chunks-loading`: load a fixed set of already generated chunks from disk.
@@ -130,7 +130,7 @@ Decided by the user: two modes.
   - `lighting`: light calculation. Catalyst and Update 8 optimize it.
   - `pathfinding`: creature pathfinding, separately from the rest of the AI. Catalyst has settings for this.
   - `map`: world map generation. Refixes reduces GC pauses by 53% by disabling part of this generation; HyFixes fixes a WorldMapTracker crash.
-- **Indicative budget [proposal]:** 3 runs per side, each with about 15 s of warm-up and 30-45 s of measurement, plus server startup. The actual startup time is measured in the first quick test; if it does not fit in about 5 minutes, the runs or the duration are adjusted.
+- **Indicative budget [proposal]:** 3 runs per side, each with about 15 s of warm-up and 30-45 s of measurement, plus server startup. The actual startup time is measured in the first quick test; if it does not fit in about 5 minutes, the runs or the duration are adjusted. Superseded on 2026-12-07: the measured noise decides, not the time (see the target duration above).
 - **The verdict is more cautious:** "likely improvement" or "likely regression", and more often "inconclusive". Before publishing numbers, full mode is used.
 
 **Full mode.** For confirming and publishing.

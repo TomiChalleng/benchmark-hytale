@@ -1,6 +1,6 @@
 # Benchmark — Implementation plan 1: from skeleton to the noise test
 
-**Goal:** compare two configurations of the Hytale server with the focused scenario `chunks-generation` in quick mode (about 5 minutes) and get a statistical verdict per metric, validated by the noise test.
+**Goal:** compare two configurations of the Hytale server with the focused scenario `chunks-generation` in quick mode (about 5 minutes when quality allows: quality comes first, user decision 2026-12-07) and get a statistical verdict per metric, validated by the noise test.
 
 **Architecture:** three Gradle modules. `format` is the JSON contract between the agent and the orchestrator. `orchestrator` is the `bench` command-line tool: it prepares clean directories, launches servers alternating A and B, reads the results, runs the bootstrap and writes the report. `agent` is a Hytale plugin: it reads the configuration the orchestrator leaves for it, runs the scenario, measures, writes `result.json` and shuts the server down.
 
@@ -415,7 +415,9 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [x] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
 - [x] **Step 3:** implement.
 - [x] **Step 4:** `./gradlew :agent:test`. Expected: PASS.
-- [ ] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`. Adjust `radius` so the measured generation takes 30-45 s on the laptop, and record the total duration of the quick mode in `STATUS.md`.
+- [ ] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`, and record the total duration of the quick mode in `STATUS.md`.
+  - First run (2026-12-07, `radius: 8`, `warmupRadius: 4`): 6 runs of 31-32 s, no error; generation 4.7 s (about 16 ms per chunk). Coefficient of variation over the 6 runs: `generation_chunk_p50_ms` 0.3 %, `generation_total_ms` 2.1 %, `generation_chunk_p95_ms` 20.4 %, `Tick` metrics 8-18 %.
+  - **User decision (2026-12-07): quality comes first.** The radius is not chosen to make the generation last 30-45 s, but by the measured noise: compare the coefficient of variation of each metric at `radius` 8, 24 and, if it still drops clearly, 32 (with `measurementSeconds` raised to 180 for margin), and keep the radius beyond which it stops dropping. `warmupRadius` goes to 8, which still fits in the 15 s of warm-up.
 - [ ] **Step 6:** commit `feat(agent): chunks-generation focused scenario`.
 
 ### Task 13: Noise test and quick-mode calibration
@@ -431,7 +433,7 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - [ ] **Step 3 (the user):** run `./bench quick chunks-generation --comparison comparisons/noise.local.json` three times. Record in note 0006 the duration, the verdicts and the observed CV of each metric.
 - [ ] **Step 3b (the user): measure what the world settings remove (decision 0004).** Create `scenarios/chunks-generation-all-on.json`, identical to `chunks-generation.json` but with `worldSettings: {}` and its own reference world (`worlds/chunks-generation-all-on`, made with `bench prepare-world`). Create its world with `./bench prepare-world chunks-generation-all-on --comparison comparisons/noise.local.json --output worlds/chunks-generation-all-on` and run the noise test once with it. Record in note 0006 the CV of each metric with and without the settings.
 - [ ] **From the whole-branch review, for note 0006:** count metrics near zero (`ticks_over_budget`) get a `likely` verdict from one GC pause per run, because the zero-median rule has no threshold and a 0→1 change is −100 %; consider an absolute floor. Also check in the first real runs whether the mean frequency of mostly idle cores triggers false throttling warnings.
-- [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria: 1, the three repetitions give only `no change` or `inconclusive`; 2, about 5 minutes. If both cannot be met, record it and consider the Arch PC (risk 6).
+- [ ] **Step 4 (the user's decision):** with the table and the real CVs, choose `runsPerSide` and `relativeThreshold` for the quick mode. Criteria, in this order (user decision, 2026-12-07: quality comes first): 1, the three repetitions give only `no change` or `inconclusive`; 2, as short as criterion 1 allows, ideally about 5 minutes. If 1 needs much longer runs, record it and consider the Arch PC (risk 6).
 - [ ] **Step 5:** commit `test(statistics): quick-mode calibration with the noise test`.
 
 ### Task 14: Minimal sensitivity check and closing the plan
