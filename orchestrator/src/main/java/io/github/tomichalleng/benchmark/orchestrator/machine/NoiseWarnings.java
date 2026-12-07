@@ -18,26 +18,32 @@ public final class NoiseWarnings {
     /**
      * @param onAcPower      whether the laptop was plugged in (empty if unknown)
      * @param governor       the CPU governor (empty if unknown)
+     * @param turboBoost     whether Turbo Boost was on (empty if unknown)
      * @param frequenciesMhz the mean CPU frequency, one sample per second
      * @param baseMhz        the CPU base frequency (empty if unknown)
      * @param throttleEvents how many times the CPU throttled during the run, from its own
      *                       counters (empty if the machine has none)
      */
     public static List<String> evaluate(Optional<Boolean> onAcPower, Optional<String> governor,
-            List<Double> frequenciesMhz, OptionalDouble baseMhz, OptionalLong throttleEvents) {
+            Optional<Boolean> turboBoost, List<Double> frequenciesMhz, OptionalDouble baseMhz, OptionalLong throttleEvents) {
         List<String> warnings = new ArrayList<>();
         if (onAcPower.equals(Optional.of(false))) {
             warnings.add("on battery: the CPU may lower its frequency");
         }
         governor.filter(g -> !g.equals("performance"))
                 .ifPresent(g -> warnings.add("governor '" + g + "' (use 'performance')"));
+        if (turboBoost.equals(Optional.of(true))) {
+            warnings.add("Turbo Boost is on: the CPU speed changes with temperature (turn it off, see docs/machine-guide.md)");
+        }
         if (throttleEvents.isPresent()) {
             // The CPU's own counters: the frequency would mislead, since idle cores sleep at a low clock.
             if (throttleEvents.getAsLong() > 0) {
                 warnings.add("the CPU throttled " + throttleEvents.getAsLong()
                         + " times during the run (thermal throttle counters)");
             }
-        } else if (baseMhz.isPresent() && longestRunBelow(frequenciesMhz, baseMhz.getAsDouble()) >= THROTTLING_SAMPLES) {
+        } else if (!turboBoost.equals(Optional.of(false)) && baseMhz.isPresent()
+                && longestRunBelow(frequenciesMhz, baseMhz.getAsDouble()) >= THROTTLING_SAMPLES) {
+            // Not with Turbo Boost off: idle cores then keep the mean below base all the time.
             warnings.add("mean frequency below base for at least 10 s (possible throttling)");
         }
         return List.copyOf(warnings);

@@ -284,7 +284,7 @@ public final class QuickRunner {
         }
         List<String> warnings = new ArrayList<>(c.warnings());
         warnings.add(warning);
-        return new MachineConditions(c.cpuModel(), c.governor(), c.meanFrequencyMhz(), c.baseFrequencyMhz(),
+        return new MachineConditions(c.cpuModel(), c.governor(), c.turboBoost(), c.meanFrequencyMhz(), c.baseFrequencyMhz(),
                 c.maxTemperatureC(), c.onAcPower(), warnings);
     }
 

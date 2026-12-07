@@ -65,6 +65,7 @@ public final class MachineSampler implements AutoCloseable {
         OptionalDouble base = reader.baseFrequencyMhz();
         var onAcPower = reader.onAcPower();
         var governor = reader.governor();
+        var turboBoost = reader.turboBoost();
         OptionalLong throttleAtEnd = reader.throttleEvents();
         OptionalLong throttled = throttleAtStart.isPresent() && throttleAtEnd.isPresent()
                 ? OptionalLong.of(throttleAtEnd.getAsLong() - throttleAtStart.getAsLong())
@@ -72,11 +73,12 @@ public final class MachineSampler implements AutoCloseable {
         return new MachineConditions(
                 reader.cpuModel().orElse(null),
                 governor.orElse(null),
+                turboBoost.orElse(null),
                 boxed(meanFrequency),
                 boxed(base),
                 boxed(maxTemperature),
                 onAcPower.orElse(null),
-                NoiseWarnings.evaluate(onAcPower, governor, frequencySamples, base, throttled));
+                NoiseWarnings.evaluate(onAcPower, governor, turboBoost, frequencySamples, base, throttled));
     }
 
     /** Stops the background thread; waits briefly for a sample in progress. Safe to call more than once. */

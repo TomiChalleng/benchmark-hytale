@@ -41,6 +41,23 @@ class MachineReaderTest {
     }
 
     @Test
+    void turboBoostComesFromIntelPstate() throws Exception {
+        FakeSystem system = new FakeSystem(temp).typicalLaptop();
+        assertEquals(Optional.of(false), system.reader().turboBoost()); // no_turbo = 1
+        system.write(system.sys, "devices/system/cpu/intel_pstate/no_turbo", "0\n");
+        assertEquals(Optional.of(true), system.reader().turboBoost());
+    }
+
+    @Test
+    void turboBoostComesFromTheGenericBoostFileWithoutIntelPstate() throws Exception {
+        // For example AMD CPUs with acpi-cpufreq; here 1 means boost on.
+        FakeSystem system = new FakeSystem(temp).write(temp.resolve("sys"), "devices/system/cpu/cpufreq/boost", "1\n");
+        assertEquals(Optional.of(true), system.reader().turboBoost());
+        system.write(system.sys, "devices/system/cpu/cpufreq/boost", "0\n");
+        assertEquals(Optional.of(false), system.reader().turboBoost());
+    }
+
+    @Test
     void acPowerComesFromTheMainsSupply() throws Exception {
         FakeSystem system = new FakeSystem(temp).typicalLaptop();
         assertEquals(Optional.of(true), system.reader().onAcPower());
@@ -110,6 +127,7 @@ class MachineReaderTest {
         assertEquals(OptionalDouble.empty(), reader.baseFrequencyMhz());
         assertEquals(OptionalDouble.empty(), reader.temperatureC());
         assertEquals(Optional.empty(), reader.onAcPower());
+        assertEquals(Optional.empty(), reader.turboBoost());
     }
 
     @Test
@@ -120,7 +138,7 @@ class MachineReaderTest {
             Thread.sleep(200);
             conditions = sampler.finish();
         }
-        assertEquals(new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "performance",
+        assertEquals(new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "performance", false,
                 4000.0, 2700.0, 55.0, true, List.of()), conditions);
     }
 

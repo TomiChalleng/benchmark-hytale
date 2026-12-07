@@ -29,14 +29,14 @@
 
 ## Machine conditions
 
-| Run | Hytale | Java | CPU | Governor | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |
-|---|---|---|---|---|---|---|---|---|
-| A-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
-| B-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
-| B-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | — | no |
-| A-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
-| A-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
-| B-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | 3900 | 2700 | 78.5 | yes |
+| Run | Hytale | Java | CPU | Governor | Turbo | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |
+|---|---|---|---|---|---|---|---|---|---|
+| A-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | no | 3900 | 2700 | 78.5 | yes |
+| B-1 | 0.7.7 | 25.0.1 | i5-11400H | performance | no | 3900 | 2700 | 78.5 | yes |
+| B-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | yes | 3900 | 2700 | — | no |
+| A-2 | 0.7.7 | 25.0.1 | i5-11400H | performance | no | 3900 | 2700 | 78.5 | yes |
+| A-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | no | 3900 | 2700 | 78.5 | yes |
+| B-3 | 0.7.7 | 25.0.1 | i5-11400H | performance | no | 3900 | 2700 | 78.5 | yes |
 
 ## Configurations
 

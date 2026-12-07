@@ -22,7 +22,10 @@ final class FakeSystem {
         return this;
     }
 
-    /** A laptop like the test machine under load: 2 cores at 3.0 and 5.0 GHz, base 2.7 GHz, 55 °C, plugged in. */
+    /**
+     * A laptop like the test machine under load: 2 cores at 3.0 and 5.0 GHz, base 2.7 GHz, 55 °C, plugged in,
+     * Turbo Boost off (intel_pstate).
+     */
     FakeSystem typicalLaptop() throws IOException {
         write(proc, "cpuinfo", """
                 processor\t: 0
@@ -35,6 +38,7 @@ final class FakeSystem {
         write(sys, "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "3000000\n");
         write(sys, "devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "5000000\n");
         write(sys, "devices/system/cpu/cpu0/cpufreq/base_frequency", "2700000\n");
+        write(sys, "devices/system/cpu/intel_pstate/no_turbo", "1\n");
         write(sys, "class/hwmon/hwmon0/name", "acpitz\n");
         write(sys, "class/hwmon/hwmon0/temp1_input", "99000\n");
         write(sys, "class/hwmon/hwmon3/name", "coretemp\n");

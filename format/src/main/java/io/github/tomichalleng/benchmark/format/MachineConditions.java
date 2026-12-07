@@ -9,13 +9,14 @@ import java.util.Objects;
  *
  * @param cpuModel          CPU model
  * @param governor          CPU frequency governor, for example {@code performance}
+ * @param turboBoost        whether Turbo Boost (or AMD's boost) was on
  * @param meanFrequencyMhz  mean CPU frequency during the run
  * @param baseFrequencyMhz  base CPU frequency
  * @param maxTemperatureC   highest CPU temperature during the run
  * @param onAcPower         whether the laptop was plugged in
  * @param warnings          conditions that may add noise (empty list if none)
  */
-public record MachineConditions(String cpuModel, String governor, Double meanFrequencyMhz,
+public record MachineConditions(String cpuModel, String governor, Boolean turboBoost, Double meanFrequencyMhz,
         Double baseFrequencyMhz, Double maxTemperatureC, Boolean onAcPower, List<String> warnings) {
 
     public MachineConditions {

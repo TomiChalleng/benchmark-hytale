@@ -215,7 +215,7 @@ class JsonFormatTest {
     @Test
     void conditionsWithUnavailableValuesRoundTrip() throws Exception {
         var conditions = new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
-                "performance", 3900.0, null, null, true, List.of());
+                "performance", null, 3900.0, null, null, true, List.of());
         MachineConditions read = JsonFormat.readConditions(JsonFormat.write(conditions));
         assertEquals(conditions, read);
         assertNull(read.maxTemperatureC());

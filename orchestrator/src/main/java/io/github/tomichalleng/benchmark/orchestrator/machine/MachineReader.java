@@ -48,6 +48,18 @@ public final class MachineReader {
         return readTrimmed(sys.resolve("devices/system/cpu/cpu0/cpufreq/scaling_governor"));
     }
 
+    /**
+     * Whether Turbo Boost is on: from {@code intel_pstate/no_turbo} (1 means off) on Intel CPUs with
+     * that driver, otherwise from {@code cpufreq/boost} (1 means on); empty if neither exists.
+     */
+    public Optional<Boolean> turboBoost() {
+        Optional<String> noTurbo = readTrimmed(sys.resolve("devices/system/cpu/intel_pstate/no_turbo"));
+        if (noTurbo.isPresent()) {
+            return noTurbo.map(value -> !value.equals("1"));
+        }
+        return readTrimmed(sys.resolve("devices/system/cpu/cpufreq/boost")).map(value -> value.equals("1"));
+    }
+
     /** Mean of the current frequency of every core. */
     public OptionalDouble meanFrequencyMhz() {
         List<Double> values = new ArrayList<>();

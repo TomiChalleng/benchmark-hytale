@@ -171,8 +171,8 @@ Each metric declares whether "higher is better" or "lower is better".
 
 ### 7.6 Noise control
 
-- A guide to prepare the machine: charger plugged in, CPU governor set to "performance", heavy programs closed and the PC not used during the test.
-- The orchestrator warns when it detects bad conditions: battery, wrong governor or sustained frequency drop (throttling).
+- A guide to prepare the machine: charger plugged in, CPU governor set to "performance", Turbo Boost off (user decision, 2026-12-07, Task 13: the CPU's speed must not change with heat during a comparison), heavy programs closed and the PC not used during the test.
+- The orchestrator warns when it detects bad conditions: battery, wrong governor, Turbo Boost on, or throttling (from the CPU's throttle counters, or a sustained frequency drop where there are none).
 - Discarded warm-up and interleaved A/B (see 7.1 and 7.2).
 
 ### 7.7 World snapshot (preparation for phase 2)

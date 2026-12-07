@@ -21,9 +21,16 @@ sudo archlinux-java set java-25-openjdk
    ```
 
    Check it with `cpupower frequency-info --policy`. (`bench` warns when the governor is anything else.)
-3. **Close heavy programs:** browser, game client, IDE indexing, file sync, backups.
-4. **Do not use the computer while the benchmark runs.** Even moving windows uses CPU.
-5. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle.
+3. **Turn Turbo Boost off.** With it on, the CPU runs faster while it is cool and slows down as it heats up, so its speed changes during a comparison; with it off, it stays at its base frequency, much cooler (on the test laptop: 55-62 °C instead of 82-94 °C, and no throttling). The A/B comparison is what counts, not the absolute speed. Like the governor, it resets on reboot:
+
+   ```
+   echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
+   ```
+
+   Check it with `cat /sys/devices/system/cpu/intel_pstate/no_turbo` (1 means off). On CPUs without `intel_pstate` (for example AMD), the file is `/sys/devices/system/cpu/cpufreq/boost`, where 0 means off. (`bench` records the state in the report and warns when it is on.) See `docs/research/how-established-benchmarks-work.md` for why benchmarks of software do this.
+4. **Close heavy programs:** browser, game client, IDE indexing, file sync, backups.
+5. **Do not use the computer while the benchmark runs.** Even moving windows uses CPU.
+6. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle.
 
 ## Memory: the heap in the comparison file
 
@@ -53,8 +60,9 @@ hytale.serverJar=/home/<you>/hytale-servers/0.7.7/Server/HytaleServer.jar
 
 ## After the session
 
-Set the governor back if you want to save battery:
+Set the governor back if you want to save battery, and turn Turbo Boost back on (both also reset on reboot):
 
 ```
 sudo cpupower frequency-set -g powersave
+echo 0 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
 ```

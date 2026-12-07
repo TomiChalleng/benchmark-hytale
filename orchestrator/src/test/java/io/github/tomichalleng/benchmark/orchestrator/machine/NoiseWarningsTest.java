@@ -16,6 +16,10 @@ class NoiseWarningsTest {
     private static final OptionalDouble BASE = OptionalDouble.of(2700);
     /** A machine without throttle counters: the frequency rule applies. */
     private static final OptionalLong NO_COUNTERS = OptionalLong.empty();
+    /** Turbo Boost off, as the machine guide asks. */
+    private static final Optional<Boolean> TURBO_OFF = Optional.of(false);
+    /** A machine where the Turbo Boost state cannot be read. */
+    private static final Optional<Boolean> TURBO_UNKNOWN = Optional.empty();
 
     /** {@code below} samples at 2000 MHz in a row, surrounded by samples at 3900 MHz. */
     private static List<Double> samplesWithADip(int below) {
@@ -28,38 +32,38 @@ class NoiseWarningsTest {
     @Test
     void goodConditionsGiveNoWarnings() {
         assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
     }
 
     @Test
     void onBatteryWarns() {
         assertEquals(List.of("on battery: the CPU may lower its frequency"),
-                NoiseWarnings.evaluate(Optional.of(false), Optional.of("performance"), samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(false), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
     }
 
     @Test
     void anotherGovernorWarns() {
         assertEquals(List.of("governor 'powersave' (use 'performance')"),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("powersave"), samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("powersave"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
     }
 
     @Test
     void sustainedThrottlingWarns() {
         assertEquals(List.of("mean frequency below base for at least 10 s (possible throttling)"),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), samplesWithADip(12), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_UNKNOWN, samplesWithADip(12), BASE, NO_COUNTERS));
     }
 
     @Test
     void aShortDipDoesNotWarn() {
         // 9 samples below base, one per second: not yet 10 s.
         assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), samplesWithADip(9), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_UNKNOWN, samplesWithADip(9), BASE, NO_COUNTERS));
     }
 
     @Test
     void risingThrottleCountersWarn() {
         assertEquals(List.of("the CPU throttled 3 times during the run (thermal throttle counters)"),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), samplesWithADip(0), BASE,
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE,
                         OptionalLong.of(3)));
     }
 
@@ -68,13 +72,30 @@ class NoiseWarningsTest {
         // Seen in the first real run: idle cores sleep at a low clock and pull the mean below
         // base, at 68 °C. The counters say what really happened: no throttling.
         assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), samplesWithADip(12), BASE,
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(12), BASE,
                         OptionalLong.of(0)));
+    }
+
+    @Test
+    void turboBoostOnWarns() {
+        assertEquals(List.of("Turbo Boost is on: the CPU speed changes with temperature (turn it off, see docs/machine-guide.md)"),
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), Optional.of(true), samplesWithADip(0),
+                        BASE, OptionalLong.of(0)));
+    }
+
+    @Test
+    void withTurboBoostOffALowFrequencyDoesNotWarn() {
+        // Seen on the laptop with Turbo Boost off: the mean of all cores stays a little below base
+        // (2480-2540 MHz against 2700) because idle cores slow down. Without throttle counters the
+        // frequency rule cannot tell that from throttling, so it does not apply.
+        assertEquals(List.of(),
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(12), BASE,
+                        NO_COUNTERS));
     }
 
     @Test
     void unknownValuesDoNotWarn() {
         assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.empty(), Optional.empty(), samplesWithADip(12), OptionalDouble.empty(), NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.empty(), Optional.empty(), TURBO_UNKNOWN, samplesWithADip(12), OptionalDouble.empty(), NO_COUNTERS));
     }
 }
