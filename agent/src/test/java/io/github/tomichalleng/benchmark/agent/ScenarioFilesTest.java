@@ -1,0 +1,65 @@
+package io.github.tomichalleng.benchmark.agent;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.format.JsonFormat;
+import io.github.tomichalleng.benchmark.format.Scenario;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The scenario files in the repository's {@code scenarios/} folder are ones the agent can run,
+ * so a typo shows up here and not after a server has booted.
+ */
+class ScenarioFilesTest {
+
+    /** The repository's {@code scenarios/} folder, found from the working directory upwards. */
+    private static Path scenarios() {
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            if (Files.exists(dir.resolve("settings.gradle.kts")) && Files.isDirectory(dir.resolve("scenarios"))) {
+                return dir.resolve("scenarios");
+            }
+        }
+        throw new AssertionError("no scenarios/ folder above " + Path.of("").toAbsolutePath());
+    }
+
+    private static Scenario read(Path file) throws Exception {
+        return JsonFormat.readScenario(Files.readString(file));
+    }
+
+    private static List<Path> scenarioFiles() throws IOException {
+        try (Stream<Path> files = Files.list(scenarios())) {
+            return files.filter(f -> f.getFileName().toString().endsWith(".json")).sorted().toList();
+        }
+    }
+
+    @Test
+    void everyScenarioFileNamesAScenarioTheAgentKnows() throws Exception {
+        List<Path> files = scenarioFiles();
+        assertFalse(files.isEmpty());
+        for (Path file : files) {
+            Scenario scenario = read(file);
+            assertEquals(file.getFileName().toString().replace(".json", ""), scenario.name(), "name inside " + file);
+            assertTrue(AgentFlow.KNOWN_SCENARIOS.contains(scenario.name()), file + ": unknown to the agent");
+            assertTrue(scenario.measurementSeconds() <= AgentFlow.MAX_MEASUREMENT_SECONDS, file + ": window too long");
+        }
+    }
+
+    @Test
+    void chunksGenerationScenarioIsValid() throws Exception {
+        Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
+        Scenario idle = read(scenarios().resolve("idle.json"));
+
+        ChunksGenerationParameters.from(chunks.parameters()); // throws, naming the parameter, if invalid
+        assertEquals("quick", chunks.mode());
+        assertEquals("worlds/chunks-generation", chunks.referenceWorld());
+        assertEquals(idle.worldSettings(), chunks.worldSettings(), "the same world settings as idle (decision 0004)");
+    }
+}

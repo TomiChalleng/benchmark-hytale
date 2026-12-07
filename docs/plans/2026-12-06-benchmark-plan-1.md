@@ -406,10 +406,15 @@ Warm-up: the warm-up set (another center) is generated, then the agent waits unt
 
 Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFlight`, `warmupCenterX`, `warmupCenterZ` and `warmupRadius`. The centers are away from spawn (about chunk 200, that is 6,400 blocks, since a chunk is 32 blocks) so those chunks do not exist in the reference world, yet close enough to be ordinary terrain. The first real run checks what is there (decision 0002, Q12-Q14). Initial values: `mode: quick`, `warmupSeconds: 15`, `measurementSeconds: 120`, `runsPerSide: 3`, `relativeThreshold: 0.05`, `radius: 8`, `inFlight: 8`.
 
-- [ ] **Step 1: failing tests:** `spiralOfRadiusOne` (9 distinct coordinates, the first `(cx, cz)`, covering the square); `spiralIsDeterministic`; `driverRespectsInFlight` (with futures completed by hand, the maximum at once is ≤ `inFlight`); `driverFailsIfAChunkFails` (the message contains the coordinate).
-- [ ] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
-- [ ] **Step 3:** implement.
-- [ ] **Step 4:** `./gradlew :agent:test`. Expected: PASS.
+**As built (pieces b, c, d, with the user's decisions of 2026-12-07):**
+- (b) `GenerationDriver(ChunkRequester, int inFlight, LongSupplier clock)`; a request that fails, throws or completes with `null` fails the whole generation naming the chunk; requests that complete at once are started in a loop, not nested.
+- (c) `ChunkWorld extends ChunkRequester` adds `generatedChunks()`, the server's own count: it must grow by exactly `(2r+1)²` during the measured generation, so chunks that already existed (loaded, not generated) give an error. `ChunksGenerationParameters` checks the parameters (all required, whole numbers, warm-up square not overlapping the measured one). The warm-up generation also ends within `measurementSeconds`. `ChunksGenerationScenario` (agent package) continues on the scheduler's thread, never on the world thread. `chunks-generation` reports the `Tick` metrics without `ticks_measured` (its window lasts as long as the generation). An unknown scenario name gives an error.
+- (d) `HytaleChunkWorld` (decision 0002, Q16); `scenarios/chunks-generation.json` with `warmupRadius: 4` around (-200, 200); `ScenarioFilesTest` checks every scenario file.
+
+- [x] **Step 1: failing tests:** `ChunkSetTest`, `GenerationDriverTest`, `ChunksGenerationParametersTest`, `ChunksGenerationFlowTest`, `ScenarioFilesTest`, and `AgentFlowTest.anUnknownScenarioProducesAnError`.
+- [x] **Step 2:** `./gradlew :agent:test`. Expected: FAIL.
+- [x] **Step 3:** implement.
+- [x] **Step 4:** `./gradlew :agent:test`. Expected: PASS.
 - [ ] **Step 5: real run (the user).** `./bench quick chunks-generation --comparison comparisons/noise.local.json`. Adjust `radius` so the measured generation takes 30-45 s on the laptop, and record the total duration of the quick mode in `STATUS.md`.
 - [ ] **Step 6:** commit `feat(agent): chunks-generation focused scenario`.
 

@@ -1,0 +1,24 @@
+{
+  "name": "chunks-generation",
+  "mode": "quick",
+  "referenceWorld": "worlds/chunks-generation",
+  "seed": 20261207,
+  "warmupSeconds": 15,
+  "measurementSeconds": 120,
+  "runsPerSide": 3,
+  "relativeThreshold": 0.05,
+  "parameters": {
+    "centerX": 200,
+    "centerZ": 200,
+    "radius": 8,
+    "inFlight": 8,
+    "warmupCenterX": -200,
+    "warmupCenterZ": 200,
+    "warmupRadius": 4
+  },
+  "worldSettings": {
+    "IsGameTimePaused": true,
+    "ForcedWeather": "Zone1_Sunny",
+    "IsSpawningNPC": false
+  }
+}

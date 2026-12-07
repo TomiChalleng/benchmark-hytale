@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (Task 12, first piece: tmpfs)
+Last updated: 2026-12-07 (Task 12, the `chunks-generation` scenario's code)
 
 ## Done
 
@@ -19,14 +19,15 @@ Last updated: 2026-12-07 (Task 12, first piece: tmpfs)
 - Agent built against the real server 0.7.7 on the laptop.
 - Throttling warning now uses the CPU's thermal throttle counters (present on the laptop).
 - Task 12, first piece: runs on tmpfs (`/dev/shm/benchmark-hytale`, option `--work-dir`), report lists the scenario's details.
+- Task 12, pieces (b) to (d): the `chunks-generation` scenario (chunk spiral, generation driver, warm-up and measured generation, check that the measured chunks were generated and not loaded, `HytaleChunkWorld`, `scenarios/chunks-generation.json`). Tested with fakes; not yet run on the laptop.
 - First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
 - Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
 ## Next
 
-- Task 12, the `chunks-generation` scenario itself: `ChunkCoord`, `ChunkSet`, `ChunkRequester`, `GenerationDriver`, `HytaleChunkRequester`, `ChunksGenerationScenario`, `scenarios/chunks-generation.json`; `AgentFlow` chooses the scenario by name.
-- Optional for the user: repeat `./bench quick idle` once to see the tmpfs runs and the new throttling check in a real report.
+- Task 12, step 5 (the user, on the laptop): build, `bench prepare-world chunks-generation`, `bench quick chunks-generation`; adjust `radius` so the measured generation takes 30-45 s; record the durations below.
+- Then Task 13 (noise test and quick-mode calibration) and Task 14 (sensitivity check, close plan 1), and a whole-branch review of the commits after `af1fdc7`.
 
 ## Pending on the user's side
 

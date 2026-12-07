@@ -120,3 +120,12 @@ Mixin stays available for the day we need something the server does not expose.
 - `TickingThread.setTps(...)` replaces the metric object, so the agent reads `getBufferedTickLengthMetricSet()` at the end of the window, not at boot.
 - The default world: `Universe.get().getWorld(World.DEFAULT)` (`CoreServer/.../server/core/universe/Universe.java`). `World` implements `Executor` (`execute(Runnable)`), which runs a task on the world's thread.
 - `HytaleServer.SCHEDULED_EXECUTOR` is the server's own single-thread scheduler; the agent uses its own, so it never delays the server's tasks.
+
+
+### Q16. Requesting chunks from the agent (Task 12, stable branch)
+
+- `World.getChunkStore()` returns the world's `ChunkStore`, which inherits `getChunkReferenceAsync(long)` and `getChunkReferenceAsync(long, int flags)` from `ChunkGrid` (`CoreServer/.../server/core/universe/world/storage/ChunkGrid.java`). The index comes from `ChunkUtil.indexChunk(int, int)` (`Math/.../math/util/ChunkUtil.java`).
+- A request with no flags first looks for the chunk on disk (`IndexedStorageChunkLoader.loadBuffer`, run on another thread) and generates it only if it is not there. This is the same path a player's request takes. The disk read and the generation run off the calling thread, so a request can be made from any thread; on the world thread it costs only a map lookup and a lock.
+- The returned future completes on the world thread (its last step runs with the world as executor). It completes with `null` when the chunk store is shutting down, and fails when loading or generating fails (after a failure the chunk is on a short back-off).
+- `ChunkGrid.getTotalGeneratedChunksCount()` counts chunks generated (not loaded) since the world started; it grows before the request's future completes. The agent reads it before and after the measured generation: a chunk that already existed in the reference world is loaded, does not count, and the run fails instead of measuring loading as generation.
+- Consequence for the agent: after a generation ends, it continues on its own scheduler thread, because reading the tick metric waits for the world thread (Q15) and would wait for itself.
