@@ -44,7 +44,7 @@ public record ChunksGenerationParameters(int centerX, int centerZ, int radius, i
      * @param parameters the scenario's {@code parameters}; every one is required, and each must be a whole number
      * @throws IllegalArgumentException naming the parameter that is missing, unknown or invalid
      */
-    public static ChunksGenerationParameters from(Map<String, Double> parameters) {
+    public static ChunksGenerationParameters from(Map<String, Object> parameters) {
         for (String name : new TreeSet<>(parameters.keySet())) {
             if (!NAMES.contains(name)) {
                 throw new IllegalArgumentException("unknown parameter '" + name + "' (chunks-generation takes "
@@ -56,15 +56,19 @@ public record ChunksGenerationParameters(int centerX, int centerZ, int radius, i
                 whole(parameters, "warmupCenterZ"), whole(parameters, "warmupRadius"));
     }
 
-    private static int whole(Map<String, Double> parameters, String name) {
-        Double value = parameters.get(name);
+    private static int whole(Map<String, Object> parameters, String name) {
+        Object value = parameters.get(name);
         if (value == null) {
             throw new IllegalArgumentException("missing parameter '" + name + "'");
         }
-        if (value != Math.rint(value) || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException("parameter '" + name + "' must be a whole number (is '" + value + "')");
+        }
+        double d = number.doubleValue();
+        if (d != Math.rint(d) || d < Integer.MIN_VALUE || d > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("parameter '" + name + "' must be a whole number (is " + value + ")");
         }
-        return value.intValue();
+        return (int) d;
     }
 
     /** The chunks whose generation is measured, in spiral order. */

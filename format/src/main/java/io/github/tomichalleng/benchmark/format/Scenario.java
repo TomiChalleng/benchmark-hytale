@@ -1,5 +1,6 @@
 package io.github.tomichalleng.benchmark.format;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,8 @@ import java.util.Objects;
  * @param measurementSeconds measurement seconds (or time limit, depending on the scenario)
  * @param runsPerSide        runs of A and of B
  * @param relativeThreshold  smallest effect that counts as a change, for example 0.05 = 5 %
- * @param parameters         scenario-specific parameters
+ * @param parameters         scenario-specific parameters, each a number (always read as a double) or text,
+ *                           for example a fake player's route
  * @param worldSettings      written as-is into the reference world's {@code config.json}
  *                           (for example {@code IsGameTimePaused}); empty for none (decision 0004)
  * @param judgedMetrics      the metrics that get a verdict in this scenario (its own subsystem's, plan 2
@@ -31,7 +33,7 @@ import java.util.Objects;
  *                           and the report then says so
  */
 public record Scenario(String name, String workload, String mode, String referenceWorld, long seed, int warmupSeconds,
-        int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
+        int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Object> parameters,
         Map<String, Object> worldSettings, List<String> judgedMetrics, String calibration) {
 
     public Scenario {
@@ -55,7 +57,7 @@ public record Scenario(String name, String workload, String mode, String referen
         if (!(relativeThreshold > 0 && relativeThreshold < 1)) {
             throw new IllegalArgumentException("relativeThreshold must be between 0 and 1, exclusive (is " + relativeThreshold + ")");
         }
-        parameters = Map.copyOf(Objects.requireNonNull(parameters, "parameters"));
+        parameters = numbersOrText(Objects.requireNonNull(parameters, "parameters"));
         worldSettings = Map.copyOf(Objects.requireNonNull(worldSettings, "worldSettings"));
         if (worldSettings.containsKey("Seed")) {
             throw new IllegalArgumentException("worldSettings cannot contain 'Seed': use the 'seed' field");
@@ -74,5 +76,20 @@ public record Scenario(String name, String workload, String mode, String referen
         if (calibration != null && calibration.isBlank()) {
             throw new IllegalArgumentException("calibration must be the path of a note, or null if not calibrated");
         }
+    }
+
+    /** The parameters with every number as a {@code Double}; anything but numbers and text is refused. */
+    private static Map<String, Object> numbersOrText(Map<String, Object> parameters) {
+        Map<String, Object> checked = new HashMap<>();
+        parameters.forEach((name, value) -> {
+            switch (value) {
+                case Number number -> checked.put(name, number.doubleValue());
+                case String text -> checked.put(name, text);
+                case null -> throw new IllegalArgumentException("parameter '" + name + "' must be a number or text (is null)");
+                default -> throw new IllegalArgumentException("parameter '" + name + "' must be a number or text (is "
+                        + value + ")");
+            }
+        });
+        return Map.copyOf(checked);
     }
 }

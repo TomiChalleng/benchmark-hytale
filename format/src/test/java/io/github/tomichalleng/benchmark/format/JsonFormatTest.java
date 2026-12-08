@@ -124,6 +124,25 @@ class JsonFormatTest {
     }
 
     @Test
+    void parametersCanBeNumbersOrText() throws Exception {
+        // Fake players take their route and mode by name; numbers are always read as doubles.
+        String json = SCENARIO_JSON.replace("{\"radius\": 8, \"inFlight\": 8}",
+                "{\"players\": 1, \"height\": 120.5, \"route\": \"waypoints\"}");
+
+        Map<String, Object> parameters = JsonFormat.readScenario(json).parameters();
+
+        assertEquals(Map.of("players", 1.0, "height", 120.5, "route", "waypoints"), parameters);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "null", "[1, 2]", "{\"x\": 1}"})
+    void aParameterThatIsNeitherANumberNorTextFailsNamingIt(String jsonValue) {
+        String json = SCENARIO_JSON.replace("\"inFlight\": 8}", "\"inFlight\": 8, \"mode\": " + jsonValue + "}");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("mode"), e.getMessage());
+    }
+
+    @Test
     void calibrationIsRequired() {
         // Like every known field: null says "not calibrated", a missing one is a mistake.
         String json = SCENARIO_JSON.replace(",\n  \"calibration\": \"docs/decisions/0007-quick-mode-calibration.md\"", "");

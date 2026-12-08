@@ -211,14 +211,16 @@ public final class MarkdownReport {
         out.append("- World settings: ").append(worldSettings(scenario)).append('\n');
     }
 
-    /** "inFlight=8, radius=8", in name order; whole numbers without decimals; "none" if there are none. */
+    /** "inFlight=8, mode=fly", in name order; whole numbers without decimals; "none" if there are none. */
     private static String scenarioParameters(Scenario scenario) {
         if (scenario.parameters().isEmpty()) {
             return "none";
         }
         List<String> pairs = new ArrayList<>();
-        new TreeMap<>(scenario.parameters()).forEach((key, value) -> pairs.add(key + "="
-                + (value == Math.rint(value) ? String.valueOf(value.longValue()) : String.valueOf(value))));
+        new TreeMap<>(scenario.parameters()).forEach((key, value) -> pairs.add(key + "=" + switch (value) {
+            case Double number when number == Math.rint(number) -> String.valueOf(number.longValue());
+            default -> String.valueOf(value);
+        }));
         return String.join(", ", pairs);
     }
 

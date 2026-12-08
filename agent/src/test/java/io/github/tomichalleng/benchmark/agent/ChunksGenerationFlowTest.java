@@ -64,7 +64,7 @@ class ChunksGenerationFlowTest {
     private Path resultFile;
     private final FakeScheduler scheduler = new FakeScheduler(BOOT);
     private final FakeChunkWorld world = new FakeChunkWorld();
-    private final Map<String, Double> parameters = new HashMap<>();
+    private final Map<String, Object> parameters = new HashMap<>();
     private int shutdowns;
     private int warmupSeconds = 15;
     private int measurementSeconds = 120;

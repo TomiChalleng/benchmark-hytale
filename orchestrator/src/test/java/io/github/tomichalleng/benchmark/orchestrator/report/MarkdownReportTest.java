@@ -161,6 +161,14 @@ class MarkdownReportTest {
     }
 
     @Test
+    void textParametersAreShownAsTheyAre() {
+        var smoke = new Scenario("players-smoke", "players-smoke", "quick", "worlds/players-smoke", 1L, 5, 20, 3, 0.05,
+                Map.of("players", 1.0, "mode", "fly", "height", 120.5), Map.of(), List.of(), null);
+        String report = MarkdownReport.generate(smoke, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+        assertTrue(report.contains("- Scenario parameters: height=120.5, mode=fly, players=1\n"), report);
+    }
+
+    @Test
     void noJudgedMetricsSaysNone() {
         var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);

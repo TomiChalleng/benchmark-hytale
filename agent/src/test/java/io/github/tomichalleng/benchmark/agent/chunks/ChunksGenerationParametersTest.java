@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class ChunksGenerationParametersTest {
 
     /** Valid parameters: measured square around (200, 200), warm-up square around (-200, 200). */
-    private static Map<String, Double> valid() {
-        Map<String, Double> p = new HashMap<>();
+    private static Map<String, Object> valid() {
+        Map<String, Object> p = new HashMap<>();
         p.put("centerX", 200.0);
         p.put("centerZ", 200.0);
         p.put("radius", 8.0);
@@ -24,7 +24,7 @@ class ChunksGenerationParametersTest {
         return p;
     }
 
-    private static String failure(Map<String, Double> p) {
+    private static String failure(Map<String, Object> p) {
         return assertThrows(IllegalArgumentException.class, () -> ChunksGenerationParameters.from(p)).getMessage();
     }
 
@@ -61,6 +61,16 @@ class ChunksGenerationParametersTest {
 
         String message = failure(p);
         assertTrue(message.contains("radius") && message.contains("8.5"), message);
+    }
+
+    @Test
+    void aTextValueFailsNamingIt() {
+        // Scenario parameters may be text (fake players' route and mode); these must be numbers.
+        var p = valid();
+        p.put("radius", "eight");
+
+        String message = failure(p);
+        assertTrue(message.contains("radius") && message.contains("eight"), message);
     }
 
     @Test
