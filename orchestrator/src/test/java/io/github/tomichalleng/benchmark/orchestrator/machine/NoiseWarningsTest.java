@@ -32,19 +32,22 @@ class NoiseWarningsTest {
     @Test
     void goodConditionsGiveNoWarnings() {
         assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE,
+                        OptionalLong.of(0)));
     }
 
     @Test
     void onBatteryWarns() {
         assertEquals(List.of("on battery: the CPU may lower its frequency"),
-                NoiseWarnings.evaluate(Optional.of(false), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(false), Optional.of("performance"), TURBO_OFF, samplesWithADip(0), BASE,
+                        OptionalLong.of(0)));
     }
 
     @Test
     void anotherGovernorWarns() {
         assertEquals(List.of("governor 'powersave' (use 'performance')"),
-                NoiseWarnings.evaluate(Optional.of(true), Optional.of("powersave"), TURBO_OFF, samplesWithADip(0), BASE, NO_COUNTERS));
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("powersave"), TURBO_OFF, samplesWithADip(0), BASE,
+                        OptionalLong.of(0)));
     }
 
     @Test
@@ -84,11 +87,13 @@ class NoiseWarningsTest {
     }
 
     @Test
-    void withTurboBoostOffALowFrequencyDoesNotWarn() {
+    void withTurboBoostOffAndNoCountersThrottlingIsNotChecked() {
         // Seen on the laptop with Turbo Boost off: the mean of all cores stays a little below base
-        // (2480-2540 MHz against 2700) because idle cores slow down. Without throttle counters the
-        // frequency rule cannot tell that from throttling, so it does not apply.
-        assertEquals(List.of(),
+        // (2480-2540 MHz against 2700) because idle cores slow down, so the frequency rule cannot
+        // tell that from throttling and does not apply. Without throttle counters nothing can see
+        // throttling then: the report says so instead of staying silent.
+        assertEquals(List.of("throttling not checked: this machine has no CPU throttle counters, "
+                        + "and with Turbo Boost off the frequency cannot show it"),
                 NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_OFF, samplesWithADip(12), BASE,
                         NO_COUNTERS));
     }

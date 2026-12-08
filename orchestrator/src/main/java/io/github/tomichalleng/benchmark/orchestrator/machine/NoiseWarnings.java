@@ -41,9 +41,13 @@ public final class NoiseWarnings {
                 warnings.add("the CPU throttled " + throttleEvents.getAsLong()
                         + " times during the run (thermal throttle counters)");
             }
-        } else if (!turboBoost.equals(Optional.of(false)) && baseMhz.isPresent()
+        } else if (turboBoost.equals(Optional.of(false))) {
+            // The frequency rule does not apply: idle cores then keep the mean below base all the
+            // time. Nothing else can see throttling, so say so instead of staying silent.
+            warnings.add("throttling not checked: this machine has no CPU throttle counters, "
+                    + "and with Turbo Boost off the frequency cannot show it");
+        } else if (baseMhz.isPresent()
                 && longestRunBelow(frequenciesMhz, baseMhz.getAsDouble()) >= THROTTLING_SAMPLES) {
-            // Not with Turbo Boost off: idle cores then keep the mean below base all the time.
             warnings.add("mean frequency below base for at least 10 s (possible throttling)");
         }
         return List.copyOf(warnings);

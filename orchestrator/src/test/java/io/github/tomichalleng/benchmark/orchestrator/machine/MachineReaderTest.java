@@ -132,7 +132,9 @@ class MachineReaderTest {
 
     @Test
     void samplerSummarizesTheRun() throws Exception {
-        MachineReader reader = new FakeSystem(temp).typicalLaptop().reader();
+        // With throttle counters that do not move, as on the test laptop: no warning at all.
+        MachineReader reader = new FakeSystem(temp).typicalLaptop()
+                .write(cpuFolder(), "cpu0/thermal_throttle/core_throttle_count", "0\n").reader();
         MachineConditions conditions;
         try (MachineSampler sampler = MachineSampler.start(reader, Duration.ofMillis(20))) {
             Thread.sleep(200);

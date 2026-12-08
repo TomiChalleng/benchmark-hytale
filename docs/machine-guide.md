@@ -30,7 +30,7 @@ sudo archlinux-java set java-25-openjdk
    Check it with `cat /sys/devices/system/cpu/intel_pstate/no_turbo` (1 means off). On CPUs without `intel_pstate` (for example AMD), the file is `/sys/devices/system/cpu/cpufreq/boost`, where 0 means off. (`bench` records the state in the report and warns when it is on.) See `docs/research/how-established-benchmarks-work.md` for why benchmarks of software do this.
 4. **Close heavy programs:** browser, game client, IDE indexing, file sync, backups.
 5. **Do not use the computer while the benchmark runs.** Even moving windows uses CPU.
-6. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle.
+6. **Let it breathe:** on a hard surface, vents unobstructed. If the CPU throttles itself for temperature during a run, `bench` warns, using the CPU's own throttle counters (`/sys/devices/system/cpu/cpu*/thermal_throttle/`). On machines without them, it warns when the mean frequency stays below base for 10 s, a rougher guess that can fire falsely when most cores are idle. That guess needs Turbo Boost on or unknown: with it off, idle cores keep the mean below base all the time, so on a machine without throttle counters and with Turbo Boost off `bench` cannot see throttling at all, and every run gets the warning "throttling not checked". Watch the temperature column then.
 
 ## Memory: the heap in the comparison file
 
@@ -42,7 +42,7 @@ So the machine needs about 12 GB of RAM or more. With less, use a smaller heap o
 
 ## Chunks in flight
 
-`chunks-generation` keeps 32 chunk requests in flight (`inFlight`), enough to saturate the server's world generator on the test laptop (6 cores, 12 threads) without overloading it: 16 was slower, and 64 was slower and noisier. On a machine with many more cores, 32 may not be enough to saturate it; that machine needs its own noise test.
+`chunks-generation` keeps 32 chunk requests in flight (`inFlight`), enough to saturate the server's world generator on the test laptop (6 cores, 12 threads) without overloading it (note 0008: the throughput stops rising between 16 and 32, and 64 adds none; each value was one run, so small differences between them may be drift between sessions). On a machine with many more cores, 32 may not be enough to saturate it; that machine needs its own noise test.
 
 ## Keep a fixed copy of each server version
 
