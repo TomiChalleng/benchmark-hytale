@@ -58,6 +58,7 @@ A tool to compare two configurations of a Hytale server (for example, without a 
 - Design: [docs/design/](docs/design/)
 - Implementation plans: [docs/plans/](docs/plans/)
 - Decisions: [docs/decisions/](docs/decisions/)
+- How to contribute, and the rules that are never broken: [CONTRIBUTING.md](CONTRIBUTING.md)
 - How other benchmarks work, and how this one compares: [docs/research/how-established-benchmarks-work.md](docs/research/how-established-benchmarks-work.md)
 
 ## License

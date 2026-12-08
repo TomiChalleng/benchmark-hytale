@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (plan 1 finished; final review and its fixes done)
+Last updated: 2026-12-07 (plan 1 finished, reviewed and merged into `main`)
 
 ## Done
 
@@ -24,7 +24,7 @@ Last updated: 2026-12-07 (plan 1 finished; final review and its fixes done)
 - Task 12 closed (decision 0006): `chunks-generation` stays at radius 24 and comparisons use `-Xms8G -Xmx8G`; checked with runs at 4, 6 and 8 GB.
 - Task 13 closed (decision 0007): `FalsePositiveRateTest`; scenarios gain `workload` and `metricsWithoutVerdict` (`not judged` verdict); `chunks-generation` calibrated to 5 runs per side, threshold 5 %, `tick_max_ms`, `tick_mean_ms` and `ticks_over_budget` not judged; `scenarios/chunks-generation-all-on.json`; the machine conditions record Turbo Boost and warn when it is on. Three noise runs with Turbo Boost off: no false `likely`, about 11 minutes each.
 - Task 14 closed (decision 0008): the sensitivity check found that `inFlight: 8` limited the scenario; `chunks-generation` now keeps 32 chunks in flight, the quick mode was recalibrated (note 0007, three noise runs, no false positive), and B with 10 processors gave `generation_total_ms` +6.6 %, `likely regression`. README with usage; review checklist with what was learned.
-- **Plan 1 is finished.**
+- **Plan 1 is finished** and merged into `main`. Design and plans moved to `docs/design/` and `docs/plans/`; the working rules are in `CONTRIBUTING.md`.
 - Final whole-branch review (commits after `af1fdc7`, separate reviewer): no critical findings; 3 important ones fixed: a warning when throttling cannot be checked (no throttle counters and Turbo Boost off), the real `gc_full_collections` rule in note 0007 (all 5 runs of B), and the false-positive estimate redone for `inFlight: 32` (12.6 % of A/A comparisons with a false `likely`). User decision: `tick_p99_ms` is `not judged` in both `chunks-generation` scenarios (9.8 %; note 0007, last section). Heap figures, the drift caveat on the `inFlight` curve (with Little's law) and research note sections 6-7 corrected. Minor findings are listed below for the user to decide.
 - Research: `docs/research/how-established-benchmarks-work.md` (how game and software benchmarks work, their problems, and how plan 1 compares).
 - User decision: quality comes first; the 5-minute quick-mode target is only a preference (design §4 and §7.2.1).
@@ -34,12 +34,12 @@ Last updated: 2026-12-07 (plan 1 finished; final review and its fixes done)
 
 ## Next
 
-- The user decides how to integrate `plan-1-english` (merge or pull request) and which deferred minor findings to fix.
+- The user decides which deferred minor findings to fix.
 - Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, and whether full mode, with more runs, judges `tick_p99_ms` again.
 
 ## Pending on the user's side
 
-- Delete the old remote branch `plan-1` on GitHub (Spanish history); the current branch is `plan-1-english`.
+- Delete the old remote branches `plan-1` and `plan-1-english` on GitHub: plan 1 now lives in `main`, and those branches keep an older history.
 
 ## Deferred minor findings (final review)
 
