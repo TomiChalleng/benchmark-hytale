@@ -101,6 +101,38 @@ class ScenarioFilesTest {
     }
 
     @Test
+    void chunksLoadingLoadsWhatChunksGenerationGenerates() throws Exception {
+        // The same seed, world settings and squares: loading reads back the chunks that generation
+        // makes, so the two scenarios can be compared. Only inFlight is sized for loading (Task 13).
+        Scenario loading = read(scenarios().resolve("chunks-loading.json"));
+        Scenario generation = read(scenarios().resolve("chunks-generation.json"));
+        ChunkSquares loadingSquares = ChunkSquares.from("chunks-loading", loading.parameters()); // throws if invalid
+        ChunkSquares generationSquares = ChunkSquares.from("chunks-generation", generation.parameters());
+
+        assertEquals("chunks-loading", loading.workload());
+        assertEquals("quick", loading.mode());
+        assertEquals("worlds/chunks-loading", loading.referenceWorld());
+        assertEquals(generation.seed(), loading.seed());
+        assertEquals(generation.worldSettings(), loading.worldSettings());
+        assertEquals(generation.parameters().keySet(), loading.parameters().keySet());
+        assertEquals(generationSquares.measuredChunks(), loadingSquares.measuredChunks());
+        assertEquals(generationSquares.warmupChunks(), loadingSquares.warmupChunks());
+    }
+
+    @Test
+    void chunksLoadingIsNotCalibratedYet() throws Exception {
+        // Until its calibration note: the report warns, and it judges what chunks-generation judges
+        // of its kind (note 0007); subsystem_chunks_ms joins once the GC pauses are taken out of it.
+        Scenario loading = read(scenarios().resolve("chunks-loading.json"));
+
+        assertNull(loading.calibration());
+        assertEquals(5, loading.runsPerSide());
+        assertEquals(0.05, loading.relativeThreshold());
+        assertEquals(List.of("loading_total_ms", "loading_chunk_p50_ms", "loading_chunk_p95_ms", "tick_p50_ms",
+                "tick_p95_ms"), loading.judgedMetrics());
+    }
+
+    @Test
     void playersSmokeScenarioIsValid() throws Exception {
         // A check that the fake player still works with a server version, not a comparison (plan 2 design, 5.12).
         Scenario smoke = read(scenarios().resolve("players-smoke.json"));
@@ -154,9 +186,11 @@ class ScenarioFilesTest {
         new GcSnapshot(0, 0, 0).metricsSince(new GcSnapshot(0, 0, 0)).forEach(m -> reported.add(m.name()));
         switch (workload) {
             case "idle" -> { }
-            case "chunks-generation" -> {
-                reported.remove("ticks_measured"); // its window lasts as long as the generation (AgentFlow)
-                ChunkScenario.metrics(ChunkScenario.Work.GENERATION, 0, 1_000_000L, new long[] {1_000_000L}).stream()
+            case "chunks-generation", "chunks-loading" -> {
+                reported.remove("ticks_measured"); // its window lasts as long as the measured square (AgentFlow)
+                var work = workload.equals("chunks-generation") ? ChunkScenario.Work.GENERATION
+                        : ChunkScenario.Work.LOADING;
+                ChunkScenario.metrics(work, 0, 1_000_000L, new long[] {1_000_000L}).stream()
                         .map(Metric::name).forEach(reported::add);
             }
             case "players-smoke" -> {

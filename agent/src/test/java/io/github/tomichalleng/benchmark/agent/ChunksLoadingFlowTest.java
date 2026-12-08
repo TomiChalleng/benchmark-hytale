@@ -259,6 +259,48 @@ class ChunksLoadingFlowTest {
         assertTrue(world.requested.isEmpty());
     }
 
+    // ---------- prepare mode: the reference world gets both squares ----------
+
+    @Test
+    void prepareModeGeneratesBothSquares() throws Exception {
+        // bench prepare-world starts from a new world: nothing is on disk yet.
+        world.onDisk.clear();
+
+        boot("prepare");
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertTrue(result.metrics().isEmpty());
+        List<ChunkCoord> both = new ArrayList<>(WARMUP);
+        both.addAll(MEASURED);
+        assertEquals(both, world.requested);
+        assertFalse(world.generateFlags.contains(false), "every request may generate");
+        assertEquals(both.size(), world.generatedChunks());
+        assertEquals(1, shutdowns, "the server saves the world while it shuts down");
+    }
+
+    @Test
+    void prepareModeFailsNamingAChunkThatCameBackEmpty() throws Exception {
+        world.onDisk.clear();
+        world.empty.add(new ChunkCoord(201, 200));
+
+        boot("prepare");
+
+        String error = failedRun();
+        assertTrue(error.contains("(201, 200)"), error);
+    }
+
+    @Test
+    void prepareModeWithInvalidParametersFailsBeforeGenerating() throws Exception {
+        parameters.remove("radius");
+
+        boot("prepare");
+
+        String error = failedRun();
+        assertTrue(error.contains("chunks-loading") && error.contains("radius"), error);
+        assertTrue(world.requested.isEmpty());
+    }
+
     /**
      * A world whose chunks complete through the fake scheduler, after {@link #chunkTime}. Like the
      * server, it loads a chunk that is on disk, generates one that is not only when the request
@@ -274,6 +316,8 @@ class ChunksLoadingFlowTest {
         final Set<ChunkCoord> onDisk = new HashSet<>();
         /** Chunks already in memory: they come back at once, and nothing is loaded. */
         final Set<ChunkCoord> inMemory = new HashSet<>();
+        /** Chunks the server answers with nothing, as when it is shutting down. */
+        final Set<ChunkCoord> empty = new HashSet<>();
         Function<ChunkCoord, Long> chunkTime;
         /** Chunks that something else loads, and generates, when the first measured chunk completes. */
         int othersLoad;
@@ -295,7 +339,9 @@ class ChunksLoadingFlowTest {
                     loaded += othersLoad;
                     generated += othersGenerate;
                 }
-                if (onDisk.contains(chunk)) {
+                if (empty.contains(chunk)) {
+                    future.complete(null);
+                } else if (onDisk.contains(chunk)) {
                     loaded++;
                     future.complete("chunk " + chunk);
                 } else if (generate) {

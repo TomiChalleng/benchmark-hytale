@@ -1,0 +1,28 @@
+{
+  "name": "chunks-loading",
+  "workload": "chunks-loading",
+  "mode": "quick",
+  "referenceWorld": "worlds/chunks-loading",
+  "seed": 20261207,
+  "warmupSeconds": 15,
+  "measurementSeconds": 120,
+  "runsPerSide": 5,
+  "relativeThreshold": 0.05,
+  "parameters": {
+    "centerX": 200,
+    "centerZ": 200,
+    "radius": 24,
+    "inFlight": 32,
+    "warmupCenterX": -200,
+    "warmupCenterZ": 200,
+    "warmupRadius": 8
+  },
+  "worldSettings": {
+    "IsGameTimePaused": true,
+    "ForcedWeather": "Zone1_Sunny",
+    "IsSpawningNPC": false
+  },
+  "judgedMetrics": ["loading_total_ms", "loading_chunk_p50_ms", "loading_chunk_p95_ms",
+    "tick_p50_ms", "tick_p95_ms"],
+  "calibration": null
+}

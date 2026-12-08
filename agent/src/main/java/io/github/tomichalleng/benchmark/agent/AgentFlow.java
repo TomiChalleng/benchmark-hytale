@@ -32,7 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@code chunks-generation} and {@code chunks-loading}: see {@link ChunkScenario}; the window is the
  * measured square.
  * {@code players-smoke}: the fake players join, then as {@code idle}; they leave once the window is read.
- * Before anything else, it checks that the server loaded the scenario's world.
+ * Before anything else, it checks that the server loaded the scenario's world. In prepare mode it
+ * only creates the reference world: {@code chunks-loading} generates its squares into it.
  * Whatever happens, the server is shut down at the end. If something goes wrong,
  * {@code result.json} carries the error, so the orchestrator can show it.
  */
@@ -93,8 +94,12 @@ public final class AgentFlow {
             return;
         }
         if (config.run().mode().equals("prepare")) {
-            // The reference world now exists: nothing to measure.
-            finish(List.of(), 0, null);
+            if (scenario.workload().equals("chunks-loading")) {
+                prepareChunksLoading(scenario);
+            } else {
+                // The reference world now exists: nothing to measure.
+                finish(List.of(), 0, null);
+            }
             return;
         }
         if (scenario.measurementSeconds() > MAX_MEASUREMENT_SECONDS) {
@@ -132,6 +137,23 @@ public final class AgentFlow {
             scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()),
                     () -> finishWindow(start, scheduler.nowNanos(), readings, List.of(), true, Map.of()));
         });
+    }
+
+    /**
+     * {@code bench prepare-world} for {@code chunks-loading}: the reference world must hold both
+     * squares, so they are generated now; the server saves them while it shuts down.
+     */
+    private void prepareChunksLoading(Scenario scenario) {
+        ChunkSquares squares;
+        try {
+            squares = ChunkSquares.from(scenario.workload(), scenario.parameters());
+        } catch (IllegalArgumentException e) {
+            finish(List.of(), 0, "invalid " + scenario.workload() + " parameters: " + e.getMessage());
+            return;
+        }
+        ChunkScenario.generateBothSquares(squares, chunks, scheduler).whenComplete((latencies, error) ->
+                scheduler.after(Duration.ZERO, () -> finish(List.of(), 0,
+                        error == null ? null : "preparing the reference world: " + ChunkScenario.message(error))));
     }
 
     /**

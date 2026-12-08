@@ -1,5 +1,6 @@
 package io.github.tomichalleng.benchmark.agent;
 
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkDriver;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkSquares;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
@@ -7,8 +8,10 @@ import io.github.tomichalleng.benchmark.format.Direction;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.Percentiles;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /**
@@ -84,6 +87,19 @@ final class ChunkScenario {
         this.measurementSeconds = measurementSeconds;
         this.driver = new ChunkDriver(chunk -> world.request(chunk, work.generate), squares.inFlight(),
                 scheduler::nowNanos, work.whenEmpty);
+    }
+
+    /**
+     * For {@code bench prepare-world chunks-loading}: generates the warm-up square, then the measured
+     * one, so the reference world holds both when the server saves it while shutting down.
+     *
+     * @return completes when every chunk is ready, or fails naming the first chunk that failed
+     */
+    static CompletableFuture<long[]> generateBothSquares(ChunkSquares squares, ChunkWorld world, Scheduler scheduler) {
+        List<ChunkCoord> both = new ArrayList<>(squares.warmupChunks());
+        both.addAll(squares.measuredChunks());
+        return new ChunkDriver(chunk -> world.request(chunk, true), squares.inFlight(), scheduler::nowNanos,
+                Work.GENERATION.whenEmpty).requestAll(both);
     }
 
     /** Starts the warm-up square; {@code bootNanos} is when the server finished booting. */
@@ -210,7 +226,7 @@ final class ChunkScenario {
         listener.failed(error);
     }
 
-    private static String message(Throwable error) {
+    static String message(Throwable error) {
         Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
         return cause.getMessage() != null ? cause.getMessage() : cause.toString();
     }

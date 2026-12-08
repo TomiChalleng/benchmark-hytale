@@ -49,7 +49,7 @@ A tool to compare two configurations of a Hytale server (for example, without a 
 
    The report is `results/<date>-<scenario>/report.md`. `./bench compare results/<folder>` writes it again from the saved runs.
 
-**Scenarios:** `chunks-generation` (generation of 2401 new chunks, calibrated: notes 0007 and 0008), `chunks-generation-all-on` (the same without world settings), and `idle` (an empty world; a quick sanity check, not calibrated).
+**Scenarios:** `chunks-generation` (generation of 2401 new chunks, calibrated: notes 0007 and 0008), `chunks-generation-all-on` (the same without world settings), `chunks-loading` (loading the same 2401 chunks from its reference world; not calibrated yet), and `idle` (an empty world; a quick sanity check, not calibrated).
 
 **Verdicts:** `likely improvement` and `likely regression` (quick mode only says "likely"), `no change` (any difference is below the scenario's threshold), `inconclusive` (the data cannot tell), `not judged` (too noisy in this scenario; shown for information), and `missing in A` or `missing in B`. Only compare A and B within one report: absolute numbers from different sessions drift.
 
