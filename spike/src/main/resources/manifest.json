@@ -1,0 +1,8 @@
+{
+  "Group": "TomiChalleng",
+  "Name": "SpikeFakePlayers",
+  "Version": "0.0.1",
+  "Description": "Throwaway spike: adds fake players, moves them, writes spike-report.txt and shuts the server down.",
+  "Main": "io.github.tomichalleng.benchmark.spike.SpikePlugin",
+  "ServerVersion": "*"
+}
