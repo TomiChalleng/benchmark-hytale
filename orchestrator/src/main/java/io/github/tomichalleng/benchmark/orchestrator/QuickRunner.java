@@ -33,9 +33,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Runs a whole comparison: every run of the ABBA plan, one after the other, and
@@ -102,7 +102,8 @@ public final class QuickRunner {
      * @return the comparison's directory, which contains {@code report.md}
      * @throws NoSuchFileException      if the reference world or the agent JAR does not exist (before any server starts)
      * @throws IllegalArgumentException if the scenario is not in quick mode or the reference world is not the
-     *                                  scenario's (before any server starts)
+     *                                  scenario's (before any server starts), or if the first run of each side
+     *                                  does not report a metric the scenario lists in {@code metricsWithoutVerdict}
      * @throws RunFailedException    if a run fails; nothing else runs and there is no report
      * @throws IllegalStateException if {@link #stop()} was already called
      */
@@ -325,21 +326,21 @@ public final class QuickRunner {
 
     /**
      * Once each side has run once: every metric the scenario lists in {@code metricsWithoutVerdict}
-     * must be reported by one of those runs, so a typo stops the comparison early.
+     * must be reported by one of those runs, so a typo stops the comparison early. The mistake is in
+     * the scenario, not in a run, so the error names the scenario and no server log.
      */
     private static void checkMetricsWithoutVerdict(Path dir, Scenario scenario, List<PlannedRun> done)
             throws RunFailedException, IOException {
-        Set<String> reported = new HashSet<>();
+        Set<String> reported = new TreeSet<>();
         for (PlannedRun run : done) {
             readRun(dir, run).result().metrics().forEach(metric -> reported.add(metric.name()));
         }
         for (String name : scenario.metricsWithoutVerdict()) {
             if (!reported.contains(name)) {
-                PlannedRun last = done.get(done.size() - 1);
                 String runs = String.join(" and ", done.stream().map(PlannedRun::name).toList());
-                throw new RunFailedException(last.name(), dir.resolve(last.name()).resolve("server.log"),
-                        "the scenario's metricsWithoutVerdict names " + name + ", which " + runs
-                                + " do not report (a typo?)");
+                throw new IllegalArgumentException("the scenario '" + scenario.name() + "' lists " + name
+                        + " in metricsWithoutVerdict, but " + runs + " do not report it (a typo?); they report: "
+                        + String.join(", ", reported) + ". The comparison was aborted and no report was written.");
             }
         }
     }

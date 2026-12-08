@@ -295,11 +295,16 @@ class QuickRunnerTest {
         // A typo in the scenario costs one run of each side, not a whole comparison.
         QuickRunner runner = runner(Map.of());
 
-        var e = assertThrows(RunFailedException.class,
+        // The scenario is wrong, not a run: the error names the scenario, not a server log.
+        var e = assertThrows(IllegalArgumentException.class,
                 () -> runner.run(scenario(referenceWorld, List.of("tick_max_ms")), comparison, agentJar));
 
+        assertTrue(e.getMessage().contains("scenario 'idle'"), e.getMessage());
         assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
         assertTrue(e.getMessage().contains("tick_max_ms"), e.getMessage());
+        assertTrue(e.getMessage().contains("tick_p95_ms"), "what the runs do report, to spot the typo: " + e.getMessage());
+        assertTrue(e.getMessage().contains("aborted"), e.getMessage());
+        assertFalse(e.getMessage().contains("server.log"), e.getMessage());
         assertEquals(List.of("A-1", "B-1"), started);
         assertFalse(Files.exists(theResultsDirectory().resolve("report.md")));
     }
