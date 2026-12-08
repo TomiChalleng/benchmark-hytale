@@ -21,6 +21,7 @@ import io.github.tomichalleng.benchmark.orchestrator.report.MarkdownReport;
 import io.github.tomichalleng.benchmark.orchestrator.report.StatisticsParameters;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Bootstrap;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Comparer;
+import io.github.tomichalleng.benchmark.orchestrator.statistics.DetectableEffect;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
 import java.io.IOException;
@@ -57,6 +58,8 @@ public final class QuickRunner {
 
     /** Bootstrap settings; the seed is fixed so the same runs always give the same report. */
     static final int RESAMPLES = 10_000;
+    /** Monte Carlo comparisons behind each smallest detectable effect. */
+    static final int DETECTION_DRAWS = 2_000;
     static final double LEVEL = 0.95;
     static final long SEED = 42;
 
@@ -214,8 +217,9 @@ public final class QuickRunner {
         }
 
         boolean quickMode = scenario.mode().equals("quick");
-        Comparer comparer = new Comparer(new Bootstrap(RESAMPLES, LEVEL, SEED), scenario.relativeThreshold(), quickMode,
-                Set.copyOf(scenario.judgedMetrics()));
+        var bootstrap = new Bootstrap(RESAMPLES, LEVEL, SEED);
+        Comparer comparer = new Comparer(bootstrap, scenario.relativeThreshold(), quickMode,
+                Set.copyOf(scenario.judgedMetrics()), new DetectableEffect(bootstrap, SEED, DETECTION_DRAWS));
         List<MetricComparison> metrics = comparer.compare(runs);
         var parameters = new StatisticsParameters(RESAMPLES, LEVEL, SEED, scenario.relativeThreshold(),
                 scenario.runsPerSide());

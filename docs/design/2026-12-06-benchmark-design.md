@@ -161,7 +161,10 @@ Each metric declares whether "higher is better" or "lower is better".
   - **no change:** the interval is narrow and falls within the threshold;
   - **inconclusive:** the interval is too wide, and more runs are needed.
 - The minimum threshold and the number of runs are calibrated with the noise test (section 4).
-- **not judged:** a scenario can list metrics too noisy in it to get a verdict (`metricsWithoutVerdict`); the report still shows their medians, difference and interval (user decision, 2026-12-07, Task 13).
+- **not judged:** a scenario lists the metrics it judges (`judgedMetrics`); every other metric, too noisy or only informative in it, gets no verdict, and the report still shows its medians, difference and interval (user decision, 2026-12-07, Task 13; plan 2, Task 2).
+- **no change is an equivalence test.** The whole 95 % interval inside ±threshold is the confidence-interval form of two one-sided tests (TOST), with the threshold as the equivalence margin. The usual TOST at 5 % uses a 90 % interval; ours is stricter, so a false `no change` is rarer and `inconclusive` more common (`docs/research/statistics-for-benchmark-comparisons.md`, section 2.4).
+- **Verdicts rest on runs, never on pooled ticks.** Ticks within one run are not independent (warm-up, GC cycles, the same JIT state); pooling them would make intervals far too narrow (pseudoreplication). Each run gives one value per metric, and the comparison has as many values per side as runs.
+- **Smallest detectable effect.** For each judged metric the report gives the smallest relative effect the verdict would find with 80 % probability, from a Monte Carlo of the rule itself with that comparison's noise (plan 2, Task 3). It says what a `no change` or an `inconclusive` can and cannot rule out.
 
 ### 7.5 Report
 

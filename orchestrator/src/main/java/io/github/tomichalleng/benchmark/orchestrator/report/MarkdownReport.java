@@ -93,11 +93,11 @@ public final class MarkdownReport {
         }
         for (Map.Entry<String, List<MetricComparison>> group : byGroup.entrySet()) {
             startSection(out, group.getKey());
-            out.append("| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |\n");
-            out.append("|---|---|---|---|---|---|---|\n");
+            out.append("| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict | Detectable from |\n");
+            out.append("|---|---|---|---|---|---|---|---|\n");
             for (MetricComparison m : group.getValue()) {
                 row(out, m.name(), m.unit(), number(m.medianA()), number(m.medianB()),
-                        difference(m), interval(m.interval()), m.verdict().text());
+                        difference(m), interval(m.interval()), m.verdict().text(), detectable(m.detectableEffect()));
             }
         }
     }
@@ -142,6 +142,7 @@ public final class MarkdownReport {
         out.append("- Judged metrics: ").append(list(scenario.judgedMetrics(), ", ")).append('\n');
         out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
                 p.resamples(), 100 * p.level(), p.seed()));
+        out.append("- Detectable effect: 80 % power, Monte Carlo from each comparison's noise (approximate)\n");
         out.append("- Scenario: warm-up ").append(scenario.warmupSeconds()).append(" s, measurement ")
                 .append(scenario.measurementSeconds()).append(" s, seed ").append(scenario.seed())
                 .append(", reference world ").append(scenario.referenceWorld()).append('\n');
@@ -195,6 +196,17 @@ public final class MarkdownReport {
         }
         double percent = 100 * estimate / Math.abs(m.medianA());
         return absolute + String.format(Locale.ROOT, " (%+.1f %%)", noNegativeZero(percent));
+    }
+
+    /** "~6.0 %", "> 100 %" when even 100 % is not found reliably, or a dash. */
+    private static String detectable(Double effect) {
+        if (effect == null) {
+            return DASH;
+        }
+        if (effect.isInfinite()) {
+            return "> 100 %";
+        }
+        return String.format(Locale.ROOT, "~%.1f %%", 100 * effect);
     }
 
     private static String interval(Interval ci) {

@@ -14,18 +14,18 @@
 
 ## Chunks
 
-| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |
-|---|---|---|---|---|---|---|
-| generation_total_ms | ms | 1000.00 | 900.00 | -100.00 (-10.0 %) | [-130.00, -70.00] | likely improvement |
+| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict | Detectable from |
+|---|---|---|---|---|---|---|---|
+| generation_total_ms | ms | 1000.00 | 900.00 | -100.00 (-10.0 %) | [-130.00, -70.00] | likely improvement | > 100 % |
 
 ## Tick
 
-| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict |
-|---|---|---|---|---|---|---|
-| tick_max_ms | ms | 150.00 | 180.00 | +30.00 (+20.0 %) | [-50.00, +120.00] | not judged |
-| tick_p95_ms | ms | 12.50 | 12.60 | +0.10 (+0.8 %) | [-0.30, +0.40] | no change |
-| ticks_over_budget | ticks | 0.00 | 2.00 | +2.00 | [+1.00, +3.00] | likely regression |
-| x_ms | ms | 3.00 | — | — | — | missing in B |
+| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict | Detectable from |
+|---|---|---|---|---|---|---|---|
+| tick_max_ms | ms | 150.00 | 180.00 | +30.00 (+20.0 %) | [-50.00, +120.00] | not judged | — |
+| tick_p95_ms | ms | 12.50 | 12.60 | +0.10 (+0.8 %) | [-0.30, +0.40] | no change | ~6.2 % |
+| ticks_over_budget | ticks | 0.00 | 2.00 | +2.00 | [+1.00, +3.00] | likely regression | — |
+| x_ms | ms | 3.00 | — | — | — | missing in B | — |
 
 ## Machine conditions
 
@@ -53,6 +53,7 @@
 - Relative threshold: 5.0 %
 - Judged metrics: tick_max_ms
 - Bootstrap: 10000 resamples, 95 % confidence, seed 42
+- Detectable effect: 80 % power, Monte Carlo from each comparison's noise (approximate)
 - Scenario: warm-up 15 s, measurement 120 s, seed 1, reference world worlds/chunks-generation
 - Scenario parameters: centerX=200.5, inFlight=8, radius=8
 - Players: none (worlds tick in idle mode)

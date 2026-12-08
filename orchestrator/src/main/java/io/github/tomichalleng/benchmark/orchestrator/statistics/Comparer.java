@@ -19,20 +19,27 @@ import java.util.Set;
  */
 public final class Comparer {
 
+    /** The power at which the report gives the smallest detectable effect. */
+    public static final double DETECTION_POWER = 0.8;
+
     private final Bootstrap bootstrap;
     private final double relativeThreshold;
     private final boolean quickMode;
     private final Set<String> judgedMetrics;
+    private final DetectableEffect detectableEffect;
 
     /**
      * @param judgedMetrics the metrics that get a verdict; every other one is compared but not judged
      *                      ({@link Verdict#NOT_JUDGED}). Every judged metric must be reported by some run.
+     * @param detectableEffect estimates, for each judged metric, the smallest effect it can detect
      */
-    public Comparer(Bootstrap bootstrap, double relativeThreshold, boolean quickMode, Set<String> judgedMetrics) {
+    public Comparer(Bootstrap bootstrap, double relativeThreshold, boolean quickMode, Set<String> judgedMetrics,
+            DetectableEffect detectableEffect) {
         this.bootstrap = bootstrap;
         this.relativeThreshold = relativeThreshold;
         this.quickMode = quickMode;
         this.judgedMetrics = Set.copyOf(judgedMetrics);
+        this.detectableEffect = detectableEffect;
     }
 
     /** One comparison per metric, sorted by group and then by name. */
@@ -61,19 +68,22 @@ public final class Comparer {
     private MetricComparison compareOne(Metric metric, double[] a, double[] b) {
         if (a == null) {
             return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
-                    null, Percentiles.median(b), null, Verdict.MISSING_IN_A);
+                    null, Percentiles.median(b), null, Verdict.MISSING_IN_A, null);
         }
         if (b == null) {
             return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
-                    Percentiles.median(a), null, null, Verdict.MISSING_IN_B);
+                    Percentiles.median(a), null, null, Verdict.MISSING_IN_B, null);
         }
         Interval interval = bootstrap.differenceOfMedians(a, b);
         double medianA = Percentiles.median(a);
-        Verdict verdict = judgedMetrics.contains(metric.name())
-                ? Judge.decide(interval, medianA, metric.direction(), relativeThreshold, quickMode)
-                : Verdict.NOT_JUDGED;
+        if (!judgedMetrics.contains(metric.name())) {
+            return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
+                    medianA, Percentiles.median(b), interval, Verdict.NOT_JUDGED, null);
+        }
+        Verdict verdict = Judge.decide(interval, medianA, metric.direction(), relativeThreshold, quickMode);
+        double detectable = detectableEffect.smallest(a, b, relativeThreshold, DETECTION_POWER);
         return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
-                medianA, Percentiles.median(b), interval, verdict);
+                medianA, Percentiles.median(b), interval, verdict, Double.isNaN(detectable) ? null : detectable);
     }
 
     private static void checkRuns(List<RunRecord> runs) {

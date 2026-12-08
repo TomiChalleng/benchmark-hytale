@@ -43,15 +43,15 @@ class MarkdownReportTest {
 
     private static final List<MetricComparison> METRICS = List.of(
             new MetricComparison("generation_total_ms", "Chunks", "ms", LOWER_IS_BETTER,
-                    1000.0, 900.0, new Interval(-100, -130, -70), Verdict.LIKELY_IMPROVEMENT),
+                    1000.0, 900.0, new Interval(-100, -130, -70), Verdict.LIKELY_IMPROVEMENT, Double.POSITIVE_INFINITY),
             new MetricComparison("tick_max_ms", "Tick", "ms", LOWER_IS_BETTER,
-                    150.0, 180.0, new Interval(30, -50, 120), Verdict.NOT_JUDGED),
+                    150.0, 180.0, new Interval(30, -50, 120), Verdict.NOT_JUDGED, null),
             new MetricComparison("tick_p95_ms", "Tick", "ms", LOWER_IS_BETTER,
-                    12.5, 12.6, new Interval(0.1, -0.3, 0.4), Verdict.NO_CHANGE),
+                    12.5, 12.6, new Interval(0.1, -0.3, 0.4), Verdict.NO_CHANGE, 0.062),
             new MetricComparison("ticks_over_budget", "Tick", "ticks", LOWER_IS_BETTER,
-                    0.0, 2.0, new Interval(2, 1, 3), Verdict.LIKELY_REGRESSION),
+                    0.0, 2.0, new Interval(2, 1, 3), Verdict.LIKELY_REGRESSION, null),
             new MetricComparison("x_ms", "Tick", "ms", LOWER_IS_BETTER,
-                    3.0, null, null, Verdict.MISSING_IN_B));
+                    3.0, null, null, Verdict.MISSING_IN_B, null));
 
     private static final MachineConditions GOOD =
             new MachineConditions("i5-11400H", "6.17.9-2-cachyos", "performance", false, 3900.0, 2700.0, 78.5, true, List.of());
