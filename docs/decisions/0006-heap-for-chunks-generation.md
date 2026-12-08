@@ -37,4 +37,4 @@ The example comparisons (`comparisons/example.json`, `comparisons/noise.example.
 
 ## Addendum (Task 14)
 
-With `inFlight: 32` (note 0008), one GC in 30 noise runs happened with 89 % of the heap in use, inside the measured window; the rest stayed at 79 % or less, and there was no full collection. The user kept 8 GB (note 0007, "Recalibration with 32 chunks in flight").
+With `inFlight: 32` (note 0008), one GC in 30 noise runs happened with 89 % of the heap in use, inside the measured window; in the same noise run B-4 reached 83 %, the other two noise runs stayed at 79 % or less, and there was no full collection. The calibrated runs before it (note 0007, `inFlight: 8`) reached up to 83 % with Turbo Boost on and up to 75 % with it off. The user kept 8 GB (note 0007, "Recalibration with 32 chunks in flight").

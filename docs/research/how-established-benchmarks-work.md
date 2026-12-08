@@ -80,6 +80,8 @@ Disabling Turbo Boost is the most common answer among tools that compare softwar
 
 ## 6. Our plan against these practices
 
+Updated at the end of plan 1; the table first written for the user's decision showed Turbo Boost as missing.
+
 | Practice | Who | Plan 1 | Notes |
 |---|---|---|---|
 | Same machine, A and B interleaved | Laaber [42], all | **Done** (ABBA order) | ABBA also cancels a linear drift. |
@@ -88,17 +90,17 @@ Disabling Turbo Boost is the most common answer among tools that compare softwar
 | Check that the warm-up was enough | Barrett [37] | **Missing** | Nothing checks for a trend inside the window. |
 | Confidence intervals, not best-of or averages | Georges [40], Kalibera [39] | **Done** | Bootstrap of the difference of medians, 95 %. |
 | Validate with A/A before trusting results | Gamers Nexus [10], PTS [21] | **Done** | Task 13 noise test and false-positive simulation. |
-| Threshold per metric; drop noisy ones | Mozilla [29] | **Done** | Relative threshold; `metricsWithoutVerdict` ("not judged"). |
+| Threshold per metric; drop noisy ones | Mozilla [29] | **Done** | Relative threshold; `metricsWithoutVerdict` ("not judged"): `tick_max_ms`, `tick_mean_ms`, `tick_p99_ms` and `ticks_over_budget` in `chunks-generation` (note 0007). |
 | More runs when noise is high | PTS [21] | Not done | Fixed runs keep the statistics simple. |
 | `performance` governor | LLVM [14] | **Warns** | Decision of 2026-12-07: warn only. |
 | Files on tmpfs | LLVM [14], C2ME [7] | **Done** | Decision 0005. |
-| Turbo Boost off / fixed frequency | LLVM, pyperf, Intel, Google [14][15][16][19] | **Missing** | The main gap; see section 7. |
-| Throttling: detect, cool down, retry | AndroidX [32], ChromeOS [35] | **Detects and warns** | No cool-down, no retry. |
+| Turbo Boost off / fixed frequency | LLVM, pyperf, Intel, Google [14][15][16][19] | **Done** | Machine guide step 3; recorded in the report, with a warning when it is on (note 0007). |
+| Throttling: detect, cool down, retry | AndroidX [32], ChromeOS [35] | **Detects and warns** | No cool-down, no retry. Without throttle counters and with Turbo Boost off it cannot detect it, and warns that it did not check. |
 | Reserve CPUs for the benchmark | pyperf [15], LLVM [14] | Not done | Hard for a server that uses all cores. |
 | Enough memory, no out-of-memory artefacts | C2ME [7], Meterstick (4 GB) [6] | **Done** | Decision 0006 (8 GB). |
 | Check that the work was done | Raasveldt [34] | **Done** | The server's generated-chunk counter must grow by exactly (2r+1)². |
 | Report distributions, not only averages | Meterstick [6], Gamers Nexus [11] | **Partly** | p50, p95, p99 and max per run; no variability metric. |
-| Disclose the full configuration | SPEC [26], pyperf | **Mostly** | Machine conditions, A and B, parameters; Turbo Boost state and kernel version are not recorded. |
+| Disclose the full configuration | SPEC [26], pyperf | **Mostly** | Machine conditions (with the Turbo Boost state), A and B, parameters; the kernel version is not recorded. |
 | Deterministic workload | Factorio [1] | Not possible | Hytale's generation is multi-threaded, like vanilla Minecraft's [7]; world settings and the chunk check limit the effect. |
 | Fixed work rather than fixed time | Factorio [1] | **Done** for chunks | `idle` measures a fixed time, which suits it. |
 | Lower-noise metrics (instruction counts) | rustc-perf [27] | Not done | Fits single-threaded compilers better than a multi-threaded server with a JIT and GC. |
@@ -106,9 +108,11 @@ Disabling Turbo Boost is the most common answer among tools that compare softwar
 | A mod must not detect the benchmark | UL rule [44] | Not addressed | Matters when results are published (full mode). |
 | State the limits of a comparison | Pumpkin [8], Raasveldt [34] | **Partly** | The report says what A and B were; publishing rules come with full mode. |
 
-**What this says about plan 1.** The core is in line with established practice: interleaved runs in fresh processes, a discarded warm-up, intervals instead of averages, an A/A test before trusting anything, per-metric decisions about noisy metrics, tmpfs, and a check that the work was really done. The clearest gap is the one the user ran into: **the CPU's speed is allowed to change with temperature**, which every tool that compares software tries to prevent.
+**What this says about plan 1.** The core is in line with established practice: interleaved runs in fresh processes, a discarded warm-up, intervals instead of averages, an A/A test before trusting anything, per-metric decisions about noisy metrics, tmpfs, and a check that the work was really done. The clearest gap was the one the user ran into: **the CPU's speed was allowed to change with temperature**, which every tool that compares software tries to prevent. The user closed it by turning Turbo Boost off (note 0007).
 
 ## 7. What we could change (for the user to decide)
+
+Outcome: the user chose item 1 (Turbo Boost off, recorded and warned about, note 0007) and the Turbo Boost half of item 2; the kernel version and items 3 and 4 are inputs to plan 2.
 
 1. **Heat (now, before the remaining noise runs).** The usual answer is to switch Turbo Boost off for the session (on this laptop: `echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo`), record its state in the machine conditions and warn when it is on, as for the governor. A cool-down before each run (AndroidX, ChromeOS) is the alternative that keeps Turbo Boost; it makes each run start at the same temperature but does not stop the clock changing during the run. Cost of turning Turbo Boost off: slower absolute numbers (the base clock is 2.7 GHz against about 3.5 GHz measured during runs), so longer runs, and a machine that runs differently from a real server with turbo on; the A/B comparison is what we report, and it gets steadier.
 2. **Record more of the machine.** Turbo Boost state and kernel version next to the governor (SPEC, pyperf). Small.

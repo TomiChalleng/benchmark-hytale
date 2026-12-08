@@ -73,7 +73,7 @@ class ScenarioFilesTest {
         // Calibrated with the noise test (Task 13, note 0007).
         assertEquals(5, chunks.runsPerSide());
         assertEquals(0.05, chunks.relativeThreshold());
-        assertEquals(List.of("tick_max_ms", "tick_mean_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
+        assertEquals(List.of("tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
     }
 
     @Test

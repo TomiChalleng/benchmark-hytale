@@ -33,7 +33,9 @@ With the scenario as calibrated in note 0007 (`inFlight: 8`), both comparisons g
 | 32 | 28.1 s | 323 ms |
 | 64 | 30.3 s | 716 ms |
 
-32 saturates the generator on the laptop; 64 overloads it. The user chose `inFlight: 32`, and the quick mode was recalibrated with it (note 0007, "Recalibration with 32 chunks in flight"). `inFlight` stays a fixed number in the scenario: derived from the processor count, it would give B fewer requests than A in this very check.
+Each row is a single run from a different session, and the recalibration (note 0007) saw the same scenario run 13 % slower in one session than in another. So only the step from 8 to 32 (−19 % in generation time) is clearly larger than that drift; 16 against 32, and 32 against 64, are within it. Little's law gives a second reading from inside each run: requests completed per second = requests in flight ÷ time per request, so 8 ÷ 0.099 s ≈ 81, 16 ÷ 0.167 ≈ 96, 32 ÷ 0.323 ≈ 99 and 64 ÷ 0.716 ≈ 89 chunks per second. The throughput stops rising between 16 and 32: the generator is saturated there, and more requests only lengthen the queue. The comparison below is what confirms 32: within one session, it saw a change that `inFlight: 8` could not.
+
+32 saturates the generator on the laptop; 64 does not add throughput. The user chose `inFlight: 32`, and the quick mode was recalibrated with it (note 0007, "Recalibration with 32 chunks in flight"). `inFlight` stays a fixed number in the scenario: derived from the processor count, it would give B fewer requests than A in this very check.
 
 Without this sensitivity check, the benchmark would have missed any mod that makes generation more parallel.
 
