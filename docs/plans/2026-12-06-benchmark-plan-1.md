@@ -451,6 +451,11 @@ Parameters in `chunks-generation.json`: `centerX`, `centerZ`, `radius`, `inFligh
 - Create: `docs/decisions/0008-minimal-sensitivity.md`
 - Modify: `README.md` (how to use `bench`), `STATUS.md`, `docs/review/checklist.md`
 
+**As built so far (2026-12-07):**
+- User decision: instead of `ActiveProcessorCount=3` (2 generator threads instead of 9, which could exceed the 120 s limit and only shows a huge effect), B = A plus `ActiveProcessorCount` 10 and 11 (7 and 8 generator threads). Both gave `no change`: with `inFlight: 8`, the scenario, not the server, limited generation.
+- Four A/A runs with other `inFlight` values (8 → 34.8 s, 16 → 32.1 s, 32 → 28.1 s, 64 → 30.3 s) showed that 32 saturates the server on the laptop and 64 overloads it. User decision: `inFlight: 32` (also in `chunks-generation-all-on`); `ScenarioFilesTest` requires it. The quick mode is recalibrated with three noise runs (addendum to note 0007), then the sensitivity check is repeated with 10 processors.
+- `inFlight` is a fixed number in the scenario, never derived from the processors: the agent runs inside the server's JVM, so B with fewer processors would otherwise get less load than A.
+
 - [ ] **Step 1 (the user):** create `comparisons/sensitivity.local.json`, with B equal to A plus `-XX:ActiveProcessorCount=3` in `jvmArgs`. Run `./bench quick chunks-generation --comparison comparisons/sensitivity.local.json`. Expected: `generation_total_ms` gives `likely regression` (decision 0002, Q2: generation threads depend on `availableProcessors`).
 - [ ] **Step 2:** record the result in note 0008. Update the README with usage, `STATUS.md` (plan 1 finished, next: write plan 2) and the checklist with what was learned.
 - [ ] **Step 3:** commit `docs: close plan 1`.

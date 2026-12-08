@@ -62,8 +62,12 @@ class ScenarioFilesTest {
         Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
         Scenario idle = read(scenarios().resolve("idle.json"));
 
-        ChunksGenerationParameters.from(chunks.parameters()); // throws, naming the parameter, if invalid
+        ChunksGenerationParameters parameters = ChunksGenerationParameters.from(chunks.parameters()); // throws if invalid
         assertEquals("quick", chunks.mode());
+        // Enough chunks in flight to saturate the server's generator on the laptop, not more (Task 14):
+        // 8 -> 34.8 s, 16 -> 32.1 s, 32 -> 28.1 s, 64 -> 30.3 s for the same 2401 chunks.
+        assertEquals(32, parameters.inFlight());
+        assertEquals(24, parameters.radius());
         assertEquals("worlds/chunks-generation", chunks.referenceWorld());
         assertEquals(idle.worldSettings(), chunks.worldSettings(), "the same world settings as idle (decision 0004)");
         // Calibrated with the noise test (Task 13, note 0007).

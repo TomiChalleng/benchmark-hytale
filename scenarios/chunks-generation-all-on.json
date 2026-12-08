@@ -12,7 +12,7 @@
     "centerX": 200,
     "centerZ": 200,
     "radius": 24,
-    "inFlight": 8,
+    "inFlight": 32,
     "warmupCenterX": -200,
     "warmupCenterZ": 200,
     "warmupRadius": 8

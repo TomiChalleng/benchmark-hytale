@@ -38,6 +38,10 @@ The server's heap is set in the comparison file (`jvmArgs`), and it must be the 
 
 So the machine needs about 12 GB of RAM or more. With less, use a smaller heap on both sides: the comparison stays fair, but noisier, and its numbers are not comparable with those of an 8 GB heap.
 
+## Chunks in flight
+
+`chunks-generation` keeps 32 chunk requests in flight (`inFlight`), enough to saturate the server's world generator on the test laptop (6 cores, 12 threads) without overloading it: 16 was slower, and 64 was slower and noisier. On a machine with many more cores, 32 may not be enough to saturate it; that machine needs its own noise test.
+
 ## Keep a fixed copy of each server version
 
 The launcher can update the files in its install folder at any moment, even in the middle of a comparison. Copy each version to its own folder and point the comparison files there:
