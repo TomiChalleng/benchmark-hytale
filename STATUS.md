@@ -35,7 +35,7 @@ Last updated: 2026-12-08 (deferred minor findings fixed; plan 2 designed, waitin
 
 ## Next
 
-- The user approves the plan 2 design (`docs/design/2026-12-08-plan-2-design.md`, branch `plan-2`); then plan 2 is written from it. Done on 2026-12-08 for it: decision 0009 (fake players, confirmed by a throwaway spike on branch `spike-fake-players`, kept as a reference until the real fake player exists), and the research notes `statistics-for-benchmark-comparisons.md` and `hytale-performance-tools.md`.
+- Plan 2 design approved by the user (`docs/design/2026-12-08-plan-2-design.md`); plan 2 written (`docs/plans/2026-12-08-benchmark-plan-2.md`, branch `plan-2`), waiting for the user's review, then Task 1. Done on 2026-12-08 for it: decision 0009 (fake players, confirmed by a throwaway spike on branch `spike-fake-players`, kept as a reference until the real fake player exists), and the research notes `statistics-for-benchmark-comparisons.md` and `hytale-performance-tools.md`.
 - Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, whether full mode, with more runs, judges `tick_p99_ms` again, and the minor findings left for it (below).
 
 ## Minor findings left for plan 2
