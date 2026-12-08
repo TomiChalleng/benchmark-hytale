@@ -2,6 +2,7 @@ package io.github.tomichalleng.benchmark.agent;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.agent.probe.WindowReading;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -114,7 +116,7 @@ public final class AgentFlow {
                 return;
             }
             scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()),
-                    () -> finishWindow(start, scheduler.nowNanos(), readings, List.of(), true));
+                    () -> finishWindow(start, scheduler.nowNanos(), readings, List.of(), true, Map.of()));
         });
     }
 
@@ -148,7 +150,8 @@ public final class AgentFlow {
                     return; // a probe failed to open, and the result already says so
                 }
                 finishWindow(startNanos, endNanos, readings,
-                        ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos), false);
+                        ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos), false,
+                        Map.of("chunk", (long) latenciesNanos.length));
             }
 
             @Override
@@ -184,9 +187,11 @@ public final class AgentFlow {
      * [start, end], then every probe's.
      *
      * @param keepTicksMeasured whether {@code ticks_measured} is reported (only for fixed windows)
+     * @param workUnits         the units of work the scenario did in the window, besides ticks, for
+     *                          the allocation per unit ({@code alloc_kb_per_chunk})
      */
     private void finishWindow(long startNanos, long endNanos, List<WindowReading> readings,
-            List<Metric> scenarioMetrics, boolean keepTicksMeasured) {
+            List<Metric> scenarioMetrics, boolean keepTicksMeasured, Map<String, Long> workUnits) {
         double seconds = (endNanos - startNanos) / 1e9;
         TickReading reading = readTicks(startNanos, endNanos);
         if (reading.error() != null) {
@@ -207,6 +212,10 @@ public final class AgentFlow {
                 return;
             }
         }
+        long ticks = reading.metrics().stream().filter(m -> m.name().equals("ticks_measured"))
+                .mapToLong(m -> (long) m.value()).findFirst().orElse(0);
+        MemoryProbe.perUnit(metrics, "tick", ticks).ifPresent(metrics::add);
+        workUnits.forEach((unit, count) -> MemoryProbe.perUnit(metrics, unit, count).ifPresent(metrics::add));
         finish(metrics, notes, seconds, null);
     }
 

@@ -10,6 +10,8 @@ import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.agent.gc.GcSource;
+import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
+import io.github.tomichalleng.benchmark.agent.memory.MemorySource;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -350,6 +352,34 @@ class AgentFlowTest {
                 && result.error().contains("thread CPU time is not supported"), result.error());
         assertTrue(result.metrics().isEmpty());
         assertEquals(1, shutdowns);
+    }
+
+    @Test
+    void idleReportsTheAllocationPerTick() throws Exception {
+        // 1 MB allocated every second since boot: 3 MB in the 3 s window, which has 31 ticks.
+        moreProbes.add(new MemoryProbe(new MemorySource() {
+            @Override
+            public long totalAllocatedBytes() {
+                return (scheduler.nowNanos() - BOOT) / SECOND * 1024 * 1024;
+            }
+
+            @Override
+            public long heapUsedBytes() {
+                return 1;
+            }
+
+            @Override
+            public void onCollection(java.util.function.LongConsumer heapAfterBytes) {
+            }
+        }));
+
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals(3, metric(result, "alloc_mb"), 1e-9);
+        assertEquals(3 * 1024.0 / 31, metric(result, "alloc_kb_per_tick"), 1e-9);
     }
 
     // ---------- the agent runs the workload the scenario names ----------

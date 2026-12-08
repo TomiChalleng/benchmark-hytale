@@ -11,6 +11,8 @@ import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.agent.gc.GcSource;
+import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
+import io.github.tomichalleng.benchmark.agent.memory.MemorySource;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.format.Direction;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
@@ -210,6 +212,33 @@ class ChunksGenerationFlowTest {
         assertEquals(BOOT + 15 * SECOND, probe.openedAtNanos);
         assertEquals(BOOT + 15 * SECOND, probe.closedStartNanos);
         assertEquals(BOOT + 17_500 * MILLISECOND, probe.closedEndNanos);
+    }
+
+    @Test
+    void allocationIsAlsoReportedPerMeasuredChunk() throws Exception {
+        // 1 MB allocated every 100 ms since boot: 25 MB in the 2.5 s measured generation.
+        moreProbes.add(new MemoryProbe(new MemorySource() {
+            @Override
+            public long totalAllocatedBytes() {
+                return (scheduler.nowNanos() - BOOT) / (100 * MILLISECOND) * 1024 * 1024;
+            }
+
+            @Override
+            public long heapUsedBytes() {
+                return 1;
+            }
+
+            @Override
+            public void onCollection(java.util.function.LongConsumer heapAfterBytes) {
+            }
+        }));
+
+        boot("measure");
+
+        RunResult result = result();
+        assertNull(result.error());
+        assertEquals(25, metric(result, "alloc_mb").value(), 1e-9);
+        assertEquals(25 * 1024.0 / MEASURED.size(), metric(result, "alloc_kb_per_chunk").value(), 1e-9);
     }
 
     // ---------- what makes the result carry an error ----------
