@@ -39,7 +39,7 @@ Last updated: 2026-12-07 (plan 1 finished, reviewed and merged into `main`)
 
 ## Pending on the user's side
 
-- Delete the old remote branches `plan-1` and `plan-1-english` on GitHub: plan 1 now lives in `main`, and those branches keep an older history.
+- Update the laptop's clone: the repository was recreated on 2026-12-08 with a clean history, so the old clone must switch to the new `main` and drop its old objects (commands given in the session).
 
 ## Deferred minor findings (final review)
 
