@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-08 (plan 2: tasks 1-11 checked on the laptop; task 12 written)
+Last updated: 2026-12-08 (plan 2: tasks 1-12 checked on the laptop)
 
 ## Done
 
@@ -50,11 +50,11 @@ Checked on the laptop (2026-12-08, data below): tasks 1-8. Tasks 9-10 are tested
 - Tasks 9-10: the fake client's protocol (join, teleports, pongs, movement) and its connection; routes and the game's movement speeds.
 - After the laptop check: `heap_after_gc_max_mb` is the heap after the last collection before the window when none falls inside it (an idle world rarely collects).
 - Task 11: scenario parameters can be text (a fake player's route and mode); `PlayerSpec` (`players`, `route`, `mode`, `height`) and `FakePlayers` (join from 203.0.113.N, 30 s limit naming the player, failures after the join reported, leave); the `players-smoke` workload and scenario through `HytalePlayerServer` (`Universe.addPlayer` with the fake connection, `removePlayer`). Checked on the laptop (data below). The report's `Players` line shows the fake players.
-- Task 12: each fake player has an encoder thread that frames every packet with `PacketIO.writeFramedPacket` (the default transport's path, kept on netty's `ByteBuf` by the 0.9 migration guide) and counts it per type; encoder threads are in the `network` family, the clients' own threads in `fake_clients`. Totals in `Network` (`packets_total`, `bytes_before_total`, `bytes_wire_total`), about 200 types in `Packets`, all reported in every run; the report shows only the types that sent something. Not yet run on the laptop.
+- Task 12: each fake player has an encoder thread that frames every packet with `PacketIO.writeFramedPacket` (the default transport's path, kept on netty's `ByteBuf` by the 0.9 migration guide) and counts it per type; encoder threads are in the `network` family, the clients' own threads in `fake_clients`. Totals in `Network` (`packets_total`, `bytes_before_total`, `bytes_wire_total`), about 200 types in `Packets`, all reported in every run; the report shows only the types that sent something. Checked on the laptop (data below).
 
 ## Next
 
-- On the laptop: rebuild and `tanda players-smoke`; check the `Network` totals and the `Packets` table, and that no player fails on encoding.
+- Small readability items for the report (not urgent): show the `Packets` table grouped by type and the byte counts in KB or MB.
 - Optional, for information: `players-smoke` against a pre-release server (none on the laptop yet).
 - Then the focused scenarios (Tasks 13 onwards).
 - Task 13, before judging `subsystem_chunks_ms`: a system's time includes any stop-the-world pause that falls inside it (GC pauses of about 115 ms in `chunks-generation`); in one A/A run that gave `subsystem_network_ms` and `subsystem_physics_ms` a CV of about 200 %. Decide with data how judged subsystem metrics treat it.
@@ -77,6 +77,7 @@ Plan 2, tasks 1-8 (laptop, server 0.7.7, 8 GB, `-Xlog:gc`, governor `performance
 - `chunks-generation`, right after a build: no false `likely`; the new groups `not judged`; no unclassified system. The first three runs were about 10 % slower than the rest (generation 32.6-33.5 s against 29.2-31.3 s), so the noise was higher than note 0007 (`generation_total_ms` CV 4.6 %, `Detectable from` ~10.5 %).
 - Repeated after `./gradlew --stop` and 5 minutes (10 min of runs, 59-61 s each): within note 0007's range for `inFlight: 32` (`generation_total_ms` 2.0 %, `generation_chunk_p50_ms` 3.8 %, `generation_chunk_p95_ms` 6.1 %, `tick_p95_ms` 4.1 %, `gc_pause_total_ms` 4.2 %); `Detectable from` ~6.5 % for `generation_total_ms`, ~10.5 % for `tick_p95_ms`. So the new probes add no measurable noise (the server records per-system times anyway). Allocation 18.5 GB in the window, 7.9 MB per chunk (CV 1.3 %); generation threads 190 s of CPU, common pool 23 s; 241 ticking systems; `ChunkSavingSystems.Ticking` the most expensive (about 0.4-0.5 s, CV 40 %).
 - `players-smoke` (3 + 3 runs, 44-46 s each, 5 min): every run joined and moved; `join_ms` about 3.9 s (CV 5 %); `packets_received` about 14,500 in 20 s (CV 2.3 %). The player flies out of the prepared area, so the server generates (generation threads 130 s of CPU; tick mean 11.5 ms, 17 ticks over budget per run): expected for a smoke test. The fake client's thread was in `other` (3.3 s instead of 1.0 s), since moved to `fake_clients`.
+- `players-smoke` with packet encoding (3 + 3 runs, 44-45 s each): no encoding failure; `packets_total` 14,698 against `packets_received` 14,699 (the last packet still queued); in 20 s, 142 MB before compression and 16 MB on the wire (CV 1.9 %); `SetChunk` 95 MB → 4.9 MB, `UpdateWorldMap` 13.7 MB → 8.5 MB, `SetFluids` 21 MB → 0.3 MB; 20 of 255 types sent something; encoder threads 0.84 s of CPU (`threads_network_cpu_ms`), the client's thread 0.04 s (`threads_fake_clients_cpu_ms`).
 - `idle` (3 + 3 runs, 10 min 30 s): no false `likely`; `subsystem_other_ms` is 39 % of the grouped time (91 ms of 232 ms in 60 s), all of it known systems (world time, events, trigger volumes, config saving); no collection inside any window, so `heap_after_gc_max_mb` read the heap with its garbage (490 against 2283 MB, since fixed).
 
 Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G` unless said otherwise, governor `performance`, on AC), 2026-12-07:
