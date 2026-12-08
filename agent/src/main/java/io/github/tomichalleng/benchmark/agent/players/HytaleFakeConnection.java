@@ -20,6 +20,7 @@ import com.hypixel.hytale.protocol.packets.player.ClientMovement;
 import com.hypixel.hytale.protocol.packets.player.ClientReady;
 import com.hypixel.hytale.protocol.packets.player.ClientTeleport;
 import com.hypixel.hytale.protocol.packets.player.JoinWorld;
+import io.github.tomichalleng.benchmark.agent.TickSourceErrors;
 import java.lang.foreign.MemorySegment;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -51,6 +53,9 @@ public final class HytaleFakeConnection implements ChannelConnection {
     private final InetSocketAddress address;
     private final ClientProtocol protocol;
     private final ScheduledExecutorService thread;
+    /** Encodes every packet as the server's network layer would, apart from the client's thread. */
+    private final ExecutorService encoderThread;
+    private final HytalePacketEncoder encoder;
     private final LongAdder packetsReceived = new LongAdder();
 
     private volatile ConnectionHandler handler;
@@ -63,10 +68,19 @@ public final class HytaleFakeConnection implements ChannelConnection {
      * @param name    the player's name, for its thread
      * @param address where the server believes it connects from
      * @param path    where it goes once in gameplay
+     * @param packets where every packet the server sends it is counted, once encoded
      */
-    public HytaleFakeConnection(String name, InetSocketAddress address, Path path) {
+    public HytaleFakeConnection(String name, InetSocketAddress address, Path path, PacketTally packets) {
         this.address = address;
         this.protocol = new ClientProtocol(path, System.nanoTime());
+        this.encoder = new HytalePacketEncoder(packets);
+        // One thread per player, as the server's worker group keeps each connection on one of its
+        // 2 x processors event loops; apart from the client's, so slow encoding never delays it.
+        this.encoderThread = Executors.newSingleThreadExecutor(task -> {
+            Thread t = new Thread(task, "benchmark-fake-player-" + name + "-encoder");
+            t.setDaemon(true);
+            return t;
+        });
         this.thread = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread t = new Thread(task, "benchmark-fake-player-" + name);
             t.setDaemon(true);
@@ -97,6 +111,7 @@ public final class HytaleFakeConnection implements ChannelConnection {
     public void close() {
         active = false;
         thread.shutdownNow();
+        encoderThread.shutdownNow();
     }
 
     /** On the client's thread: the protocol decides, the actions are sent. */
@@ -151,6 +166,7 @@ public final class HytaleFakeConnection implements ChannelConnection {
      */
     private void received(ToClientPacket packet) {
         packetsReceived.increment();
+        encoderThread.execute(() -> encode(packet));
         Class<?> type = packet instanceof CachedPacket<?> cached ? cached.getPacketType() : packet.getClass();
         ClientEvent event = null;
         if (type == JoinWorld.class) {
@@ -163,6 +179,20 @@ public final class HytaleFakeConnection implements ChannelConnection {
         if (event != null) {
             ClientEvent e = event;
             thread.execute(() -> handle(e));
+        }
+    }
+
+    /** On the encoder's thread; a packet the server's own encoder could not frame fails the player. */
+    private void encode(ToClientPacket packet) {
+        if (!active) {
+            return;
+        }
+        try {
+            encoder.encode(packet);
+        } catch (RuntimeException | LinkageError e) {
+            if (failure == null) {
+                failure = "could not encode a packet as the server does: " + TickSourceErrors.describe(e);
+            }
         }
     }
 

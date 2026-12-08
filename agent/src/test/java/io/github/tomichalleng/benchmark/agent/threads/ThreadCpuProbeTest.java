@@ -107,7 +107,7 @@ class ThreadCpuProbeTest {
         List<Metric> metrics = reading.close(0, 0);
 
         assertEquals(List.of("threads_generation_cpu_ms", "threads_network_cpu_ms", "threads_common_pool_cpu_ms",
-                "threads_other_cpu_ms"), metrics.stream().map(Metric::name).toList());
+                "threads_fake_clients_cpu_ms", "threads_other_cpu_ms"), metrics.stream().map(Metric::name).toList());
     }
 
     @Test

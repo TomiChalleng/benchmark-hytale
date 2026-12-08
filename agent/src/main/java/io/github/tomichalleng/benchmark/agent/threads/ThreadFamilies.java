@@ -11,7 +11,10 @@ import java.util.Optional;
 public final class ThreadFamilies {
 
     /** The families, in report order. */
-    public static final List<String> FAMILIES = List.of("generation", "network", "gc", "common_pool", "other");
+    public static final List<String> FAMILIES = List.of("generation", "network", "gc", "common_pool", "fake_clients",
+            "other");
+    /** The fake players' threads ({@code HytaleFakeConnection}); the encoders end in {@code -encoder}. */
+    private static final String FAKE_PLAYER = "benchmark-fake-player-";
 
     private ThreadFamilies() {
     }
@@ -26,6 +29,11 @@ public final class ThreadFamilies {
         }
         if (threadName.startsWith("ServerWorkerGroup - ")) {
             return Optional.of("network"); // the transport's event loops (NettyUtil.getEventLoopGroup)
+        }
+        if (threadName.startsWith(FAKE_PLAYER)) {
+            // The encoders do the server's encoding for the fake connections (plan 2 design, 5.8);
+            // the client's side of the protocol is not the server's work.
+            return Optional.of(threadName.endsWith("-encoder") ? "network" : "fake_clients");
         }
         if (threadName.startsWith("ForkJoinPool.commonPool-worker-")) {
             // Parallel ECS systems run here, and so does any asynchronous task without its own executor.

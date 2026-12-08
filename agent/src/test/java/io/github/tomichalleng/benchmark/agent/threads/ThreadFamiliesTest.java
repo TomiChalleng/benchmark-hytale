@@ -25,6 +25,18 @@ class ThreadFamiliesTest {
     }
 
     @Test
+    void fakePlayerEncodersAreNetwork() {
+        // They do the server's encoding for the fake connections (plan 2 design, 5.4 and 5.8).
+        assertEquals(Optional.of("network"), ThreadFamilies.familyOf("benchmark-fake-player-bench-player-1-encoder"));
+    }
+
+    @Test
+    void fakeClientsAreTheirOwnFamily() {
+        // The client's side of the protocol is not the server's work.
+        assertEquals(Optional.of("fake_clients"), ThreadFamilies.familyOf("benchmark-fake-player-bench-player-1"));
+    }
+
+    @Test
     void commonPoolWorkersAreTheCommonPool() {
         assertEquals(Optional.of("common_pool"), ThreadFamilies.familyOf("ForkJoinPool.commonPool-worker-5"));
     }

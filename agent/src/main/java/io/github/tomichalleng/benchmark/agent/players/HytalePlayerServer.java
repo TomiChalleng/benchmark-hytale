@@ -27,6 +27,17 @@ public final class HytalePlayerServer implements PlayerServer {
     private static final long LEAVE_POLL_MILLIS = 100;
     private static final long LEAVE_LIMIT_NANOS = 30_000_000_000L;
 
+    /** Every packet sent to the players, by type; made at the first join, once the protocol is loaded. */
+    private PacketTally packets;
+
+    /** The packets sent to the fake players so far, every known type included. */
+    public synchronized PacketTally packets() {
+        if (packets == null) {
+            packets = new PacketTally(HytalePacketEncoder.knownTypes());
+        }
+        return packets;
+    }
+
     @Override
     public MovementSpeeds speeds() {
         return HytaleMovementSpeeds.read();
@@ -34,7 +45,7 @@ public final class HytalePlayerServer implements PlayerServer {
 
     @Override
     public FakePlayer join(String name, InetSocketAddress address, Path path, int viewRadius) {
-        var connection = new HytaleFakeConnection(name, address, path);
+        var connection = new HytaleFakeConnection(name, address, path, packets());
         UUID uuid = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
         var player = new Player(connection, uuid);
         try {
