@@ -234,11 +234,22 @@ class JsonFormatTest {
 
     @Test
     void conditionsWithUnavailableValuesRoundTrip() throws Exception {
-        var conditions = new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+        var conditions = new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "6.17.9-2-cachyos",
                 "performance", null, 3900.0, null, null, true, List.of());
         MachineConditions read = JsonFormat.readConditions(JsonFormat.write(conditions));
         assertEquals(conditions, read);
         assertNull(read.maxTemperatureC());
+    }
+
+    @Test
+    void kernelVersionIsRequired() throws Exception {
+        // Like every known field: null says "could not be read", a missing one is a mistake.
+        var conditions = new MachineConditions("cpu", "6.17.9-2-cachyos", "performance", false, null, null, null, true,
+                List.of());
+        String json = JsonFormat.write(conditions).replaceFirst("\\s*\"kernelVersion\"\\s*:\\s*[^,\\n]*,", "");
+        assertFalse(json.contains("kernelVersion"), json);
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readConditions(json));
+        assertTrue(e.getMessage().contains("kernelVersion"), e.getMessage());
     }
 
     // ---------- benchmark-agent.json: written by the orchestrator for the agent ----------

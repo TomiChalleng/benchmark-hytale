@@ -8,6 +8,7 @@ import java.util.Objects;
  * Fields set to {@code null} mean "not available on this machine".
  *
  * @param cpuModel          CPU model
+ * @param kernelVersion     the kernel's release, as {@code uname -r} prints it
  * @param governor          CPU frequency governor, for example {@code performance}
  * @param turboBoost        whether Turbo Boost (or AMD's boost) was on
  * @param meanFrequencyMhz  mean CPU frequency during the run
@@ -16,7 +17,7 @@ import java.util.Objects;
  * @param onAcPower         whether the laptop was plugged in
  * @param warnings          conditions that may add noise (empty list if none)
  */
-public record MachineConditions(String cpuModel, String governor, Boolean turboBoost, Double meanFrequencyMhz,
+public record MachineConditions(String cpuModel, String kernelVersion, String governor, Boolean turboBoost, Double meanFrequencyMhz,
         Double baseFrequencyMhz, Double maxTemperatureC, Boolean onAcPower, List<String> warnings) {
 
     public MachineConditions {

@@ -141,6 +141,12 @@ class MachineReaderTest {
         assertEquals(OptionalDouble.empty(), reader.temperatureC());
         assertEquals(Optional.empty(), reader.onAcPower());
         assertEquals(Optional.empty(), reader.turboBoost());
+        assertEquals(Optional.empty(), reader.kernelVersion());
+    }
+
+    @Test
+    void kernelVersionComesFromOsrelease() throws Exception {
+        assertEquals(Optional.of("6.17.9-2-cachyos"), new FakeSystem(temp).typicalLaptop().reader().kernelVersion());
     }
 
     @Test
@@ -153,8 +159,8 @@ class MachineReaderTest {
             Thread.sleep(200);
             conditions = sampler.finish();
         }
-        assertEquals(new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "performance", false,
-                4000.0, 2700.0, 55.0, true, List.of()), conditions);
+        assertEquals(new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "6.17.9-2-cachyos",
+                "performance", false, 4000.0, 2700.0, 55.0, true, List.of()), conditions);
     }
 
     @Test

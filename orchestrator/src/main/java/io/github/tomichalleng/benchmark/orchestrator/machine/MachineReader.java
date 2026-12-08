@@ -53,6 +53,11 @@ public class MachineReader {
      * that driver, otherwise from {@code cpufreq/boost} (1 means on); empty if neither exists, or if
      * the file holds anything but 0 or 1.
      */
+    /** The running kernel's release, as {@code uname -r} prints it; empty if it cannot be read. */
+    public Optional<String> kernelVersion() {
+        return readTrimmed(proc.resolve("sys/kernel/osrelease")).filter(value -> !value.isEmpty());
+    }
+
     public Optional<Boolean> turboBoost() {
         Optional<String> noTurbo = readTrimmed(sys.resolve("devices/system/cpu/intel_pstate/no_turbo"));
         if (noTurbo.isPresent()) {

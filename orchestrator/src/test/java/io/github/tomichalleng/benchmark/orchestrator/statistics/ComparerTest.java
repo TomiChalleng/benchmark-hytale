@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class ComparerTest {
 
     private static final MachineConditions CONDITIONS =
-            new MachineConditions("cpu", "performance", false, null, null, null, true, List.of());
+            new MachineConditions("cpu", "6.17.9-2-cachyos", "performance", false, null, null, null, true, List.of());
     private static final Comparer COMPARER = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of());
 
     private static RunRecord run(String side, int index, String scenario, String error, Metric... metrics) {

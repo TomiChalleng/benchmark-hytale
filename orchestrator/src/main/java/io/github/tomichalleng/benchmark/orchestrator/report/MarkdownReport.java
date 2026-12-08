@@ -104,12 +104,12 @@ public final class MarkdownReport {
 
     private static void appendMachineConditions(StringBuilder out, List<RunRecord> runs) {
         startSection(out, "Machine conditions");
-        out.append("| Run | Hytale | Java | CPU | Governor | Turbo | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |\n");
-        out.append("|---|---|---|---|---|---|---|---|---|---|\n");
+        out.append("| Run | Hytale | Java | CPU | Kernel | Governor | Turbo | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |\n");
+        out.append("|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (RunRecord run : runs) {
             MachineConditions c = run.conditions();
             row(out, run.name(), run.result().hytaleVersion(), run.result().javaVersion(),
-                    text(c.cpuModel()), text(c.governor()), yesNo(c.turboBoost()),
+                    text(c.cpuModel()), text(c.kernelVersion()), text(c.governor()), yesNo(c.turboBoost()),
                     format("%.0f", c.meanFrequencyMhz()), format("%.0f", c.baseFrequencyMhz()),
                     format("%.1f", c.maxTemperatureC()), yesNo(c.onAcPower()));
         }

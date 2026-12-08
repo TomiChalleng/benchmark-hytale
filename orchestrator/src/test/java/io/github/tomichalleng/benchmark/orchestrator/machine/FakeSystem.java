@@ -34,6 +34,7 @@ final class FakeSystem {
                 processor\t: 1
                 model name\t: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
                 """);
+        write(proc, "sys/kernel/osrelease", "6.17.9-2-cachyos\n");
         write(sys, "devices/system/cpu/cpu0/cpufreq/scaling_governor", "performance\n");
         write(sys, "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "3000000\n");
         write(sys, "devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "5000000\n");

@@ -104,6 +104,7 @@ public final class MachineSampler implements AutoCloseable {
         }
         return new MachineConditions(
                 reader.cpuModel().orElse(null),
+                reader.kernelVersion().orElse(null),
                 governor.orElse(null),
                 turboBoost.orElse(null),
                 boxed(meanFrequency),

@@ -54,8 +54,8 @@ class MarkdownReportTest {
                     3.0, null, null, Verdict.MISSING_IN_B));
 
     private static final MachineConditions GOOD =
-            new MachineConditions("i5-11400H", "performance", false, 3900.0, 2700.0, 78.5, true, List.of());
-    private static final MachineConditions ON_BATTERY = new MachineConditions("i5-11400H", "performance",
+            new MachineConditions("i5-11400H", "6.17.9-2-cachyos", "performance", false, 3900.0, 2700.0, 78.5, true, List.of());
+    private static final MachineConditions ON_BATTERY = new MachineConditions("i5-11400H", null, "performance",
             true, 3900.0, 2700.0, null, false, List.of("on battery: the CPU may lower its frequency"));
 
     private static RunRecord run(String side, int index, MachineConditions conditions) {
@@ -155,9 +155,9 @@ class MarkdownReportTest {
 
     @Test
     void unavailableValuesAreShownAsADash() {
-        var unknown = new MachineConditions(null, null, null, null, null, null, null, List.of());
+        var unknown = new MachineConditions(null, null, null, null, null, null, null, null, List.of());
         String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS,
                 List.of(run("A", 1, unknown)), PARAMETERS);
-        assertTrue(report.contains("| A-1 | 0.7.7 | 25.0.1 | — | — | — | — | — | — | — |"), report);
+        assertTrue(report.contains("| A-1 | 0.7.7 | 25.0.1 | — | — | — | — | — | — | — | — |"), report);
     }
 }
