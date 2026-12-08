@@ -1,6 +1,8 @@
 package io.github.tomichalleng.benchmark.spike;
 
+import com.hypixel.hytale.protocol.CachedPacket;
 import com.hypixel.hytale.protocol.FormattedMessage;
+import com.hypixel.hytale.protocol.ModelTransform;
 import com.hypixel.hytale.protocol.NetworkChannel;
 import com.hypixel.hytale.protocol.Position;
 import com.hypixel.hytale.protocol.TeleportAck;
@@ -13,6 +15,7 @@ import com.hypixel.hytale.protocol.packets.player.ClientMovement;
 import com.hypixel.hytale.protocol.packets.player.ClientReady;
 import com.hypixel.hytale.protocol.packets.player.ClientTeleport;
 import com.hypixel.hytale.protocol.packets.player.JoinWorld;
+import java.lang.foreign.MemorySegment;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.security.cert.X509Certificate;
@@ -95,6 +98,18 @@ final class FakeClient implements ChannelConnection {
         send(movement);
     }
 
+    /**
+     * Ready for gameplay: a real client says so once the world around it is shown. Sent once the
+     * server has added the player to the world, since before that the server ignores it.
+     */
+    void readyForGameplay() {
+        thread.execute(() -> {
+            gameplayReady = true;
+            handler.handle(new ClientReady(false, true));
+            events.add("ready for gameplay sent");
+        });
+    }
+
     private void send(ClientMovement movement) {
         try {
             handler.handle(movement);
@@ -103,36 +118,52 @@ final class FakeClient implements ChannelConnection {
         }
     }
 
-    /** Every packet the server sends: counted, then answered if a client would answer it. */
+    /**
+     * Every packet the server sends: counted, then answered if a client would answer it. The server
+     * sends most packets as a {@link CachedPacket}: already serialized, with the original type kept aside.
+     */
     private void received(ToClientPacket packet) {
-        counter.count(packet);
-        if (packet instanceof JoinWorld) {
+        Class<?> type = packet instanceof CachedPacket<?> cached ? cached.getPacketType() : packet.getClass();
+        counter.count(type.getSimpleName(), packet.computeSize());
+        if (type == JoinWorld.class) {
             events.add("JoinWorld received");
             thread.execute(() -> handler.handle(new ClientReady(true, false)));
-            // A real client sends this once the chunks around it are shown; a short wait stands in for that.
-            thread.schedule(() -> {
-                gameplayReady = true;
-                handler.handle(new ClientReady(false, true));
-            }, 2, TimeUnit.SECONDS);
-        } else if (packet instanceof ClientTeleport teleport) {
-            thread.execute(() -> acknowledge(teleport));
+        } else if (type == ClientTeleport.class) {
+            // Read the fields now, on the server's thread: the cached bytes belong to the server.
+            byte id;
+            short relative;
+            ModelTransform transform;
+            if (packet instanceof ClientTeleport teleport) {
+                id = teleport.teleportId;
+                relative = teleport.relativeTransformFields;
+                transform = teleport.modelTransform;
+            } else {
+                byte[] bytes = new byte[packet.computeSize()];
+                packet.serialize(MemorySegment.ofArray(bytes), 0);
+                MemorySegment mem = MemorySegment.ofArray(bytes);
+                ClientTeleport.requireBounds(mem, 0);
+                id = ClientTeleport.getTeleportId(mem);
+                relative = ClientTeleport.getRelativeTransformFields(mem);
+                transform = ClientTeleport.getModelTransform(mem);
+            }
+            thread.execute(() -> acknowledge(id, relative, transform));
         }
     }
 
-    private void acknowledge(ClientTeleport teleport) {
-        Position target = teleport.modelTransform == null ? null : teleport.modelTransform.position;
-        if (teleport.relativeTransformFields != 0) {
-            events.add("relative teleport (fields " + teleport.relativeTransformFields + "); treated as absolute");
+    private void acknowledge(byte teleportId, short relativeFields, ModelTransform transform) {
+        Position target = transform == null ? null : transform.position;
+        if (relativeFields != 0) {
+            events.add("relative teleport (fields " + relativeFields + "); treated as absolute");
         }
         if (target == null) {
-            events.add("teleport " + teleport.teleportId + " without a position");
+            events.add("teleport " + teleportId + " without a position");
             return;
         }
         position = new Position(target.x, target.y, target.z);
         ClientMovement ack = new ClientMovement();
         ack.absolutePosition = new Position(target.x, target.y, target.z);
-        ack.teleportAck = new TeleportAck(teleport.teleportId);
-        events.add("teleport " + teleport.teleportId + " to " + target.x + ", " + target.y + ", " + target.z + " acked");
+        ack.teleportAck = new TeleportAck(teleportId);
+        events.add("teleport " + teleportId + " to " + target.x + ", " + target.y + ", " + target.z + " acked");
         send(ack);
     }
 

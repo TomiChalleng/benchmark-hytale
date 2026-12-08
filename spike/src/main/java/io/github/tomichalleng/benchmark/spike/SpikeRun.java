@@ -60,6 +60,17 @@ final class SpikeRun implements Runnable {
             for (StackTraceElement e : t.getStackTrace()) {
                 line("    at " + e);
             }
+            for (Throwable cause = t.getCause(); cause != null; cause = cause.getCause()) {
+                line("  caused by: " + cause);
+            }
+            for (FakeClient client : clients) {
+                line("client " + client.name + " events: " + client.events);
+            }
+            try {
+                line("packets sent to the fake players so far: " + packets.drain());
+            } catch (RuntimeException e) {
+                line("packets: " + e);
+            }
         } finally {
             write();
             shutdown.run();
@@ -127,6 +138,7 @@ final class SpikeRun implements Runnable {
             throw new IllegalStateException("addPlayer returned null for bench-" + index + "; events " + client.events);
         }
         refs.add(ref);
+        client.readyForGameplay();
     }
 
     /** Runs {@code start}, waits {@code seconds}, then records what happened during that time. */
