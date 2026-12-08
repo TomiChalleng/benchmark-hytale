@@ -22,5 +22,6 @@
     "ForcedWeather": "Zone1_Sunny",
     "IsSpawningNPC": false
   },
-  "metricsWithoutVerdict": ["tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"]
+  "metricsWithoutVerdict": ["tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"],
+  "calibration": "docs/decisions/0007-quick-mode-calibration.md"
 }

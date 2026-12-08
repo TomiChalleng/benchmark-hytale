@@ -2,6 +2,7 @@ package io.github.tomichalleng.benchmark.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
@@ -58,6 +59,23 @@ class ScenarioFilesTest {
     }
 
     @Test
+    void everyCalibrationNamesANoteThatExists() throws Exception {
+        Path repository = scenarios().getParent();
+        for (Path file : scenarioFiles()) {
+            String calibration = read(file).calibration();
+            if (calibration != null) {
+                assertTrue(Files.isRegularFile(repository.resolve(calibration)), file + ": " + calibration + " does not exist");
+            }
+        }
+    }
+
+    @Test
+    void idleIsNotCalibrated() throws Exception {
+        // Note 0007: idle keeps 3 runs per side and judges every metric; no noise test set them.
+        assertNull(read(scenarios().resolve("idle.json")).calibration());
+    }
+
+    @Test
     void chunksGenerationScenarioIsValid() throws Exception {
         Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
         Scenario idle = read(scenarios().resolve("idle.json"));
@@ -74,6 +92,7 @@ class ScenarioFilesTest {
         assertEquals(5, chunks.runsPerSide());
         assertEquals(0.05, chunks.relativeThreshold());
         assertEquals(List.of("tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
+        assertEquals("docs/decisions/0007-quick-mode-calibration.md", chunks.calibration());
     }
 
     @Test
@@ -84,7 +103,7 @@ class ScenarioFilesTest {
         Scenario expected = new Scenario("chunks-generation-all-on", chunks.workload(), chunks.mode(),
                 "worlds/chunks-generation-all-on", chunks.seed(), chunks.warmupSeconds(), chunks.measurementSeconds(),
                 chunks.runsPerSide(), chunks.relativeThreshold(), chunks.parameters(), Map.of(),
-                chunks.metricsWithoutVerdict());
+                chunks.metricsWithoutVerdict(), chunks.calibration()); // note 0007 covers both
         assertEquals(expected, allOn);
     }
 

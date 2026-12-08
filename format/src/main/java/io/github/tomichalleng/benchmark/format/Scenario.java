@@ -25,10 +25,13 @@ import java.util.Objects;
  *                           (for example {@code IsGameTimePaused}); empty for none (decision 0004)
  * @param metricsWithoutVerdict metrics too noisy in this scenario to get a verdict: the report still
  *                           shows their medians and interval, as "not judged"; empty for none
+ * @param calibration        the repository path of the note whose noise test set this scenario's runs per side,
+ *                           threshold and metrics without a verdict; {@code null} if it has not been calibrated,
+ *                           and the report then says so
  */
 public record Scenario(String name, String workload, String mode, String referenceWorld, long seed, int warmupSeconds,
         int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
-        Map<String, Object> worldSettings, List<String> metricsWithoutVerdict) {
+        Map<String, Object> worldSettings, List<String> metricsWithoutVerdict, String calibration) {
 
     public Scenario {
         Objects.requireNonNull(name, "name");
@@ -67,5 +70,8 @@ public record Scenario(String name, String workload, String mode, String referen
             }
         }
         metricsWithoutVerdict = List.copyOf(metricsWithoutVerdict);
+        if (calibration != null && calibration.isBlank()) {
+            throw new IllegalArgumentException("calibration must be the path of a note, or null if not calibrated");
+        }
     }
 }

@@ -38,7 +38,7 @@ class AgentConfigTest {
 
     @Test
     void readsTheFileNamedByTheProperty() throws Exception {
-        var scenario = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 10, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        var scenario = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 10, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         var run = new RunConfig(scenario, "/runs/A-1/result.json", "measure");
         Path file = Files.writeString(temp.resolve("benchmark-agent.json"), JsonFormat.write(run));
         System.setProperty(AgentConfig.PROPERTY, file.toString());

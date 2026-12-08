@@ -47,6 +47,8 @@
 
 ## Parameters
 
+- Workload: chunks-generation
+- Calibration: docs/decisions/0007-quick-mode-calibration.md
 - Runs per side: 3
 - Relative threshold: 5.0 %
 - Metrics without a verdict: tick_max_ms

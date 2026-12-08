@@ -14,5 +14,6 @@
     "ForcedWeather": "Zone1_Sunny",
     "IsSpawningNPC": false
   },
-  "metricsWithoutVerdict": []
+  "metricsWithoutVerdict": [],
+  "calibration": null
 }

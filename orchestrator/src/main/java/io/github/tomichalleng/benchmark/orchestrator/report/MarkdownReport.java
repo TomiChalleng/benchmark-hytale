@@ -37,7 +37,7 @@ public final class MarkdownReport {
     }
 
     /**
-     * @param scenario   the scenario (its name, mode and world settings are printed)
+     * @param scenario   the scenario (its name, mode, workload, calibration and world settings are printed)
      * @param comparison what A and B were
      * @param metrics    one comparison per metric, already in the order they should appear
      * @param runs       the runs, in the order they were executed
@@ -47,7 +47,7 @@ public final class MarkdownReport {
             List<RunRecord> runs, StatisticsParameters parameters) {
         StringBuilder out = new StringBuilder();
         out.append("# Report: ").append(scenario.name()).append(" (").append(scenario.mode()).append(")\n");
-        appendWarnings(out, runs);
+        appendWarnings(out, scenario, runs);
         appendSummary(out, metrics);
         appendMetricGroups(out, metrics);
         appendMachineConditions(out, runs);
@@ -56,8 +56,12 @@ public final class MarkdownReport {
         return out.toString();
     }
 
-    private static void appendWarnings(StringBuilder out, List<RunRecord> runs) {
+    private static void appendWarnings(StringBuilder out, Scenario scenario, List<RunRecord> runs) {
         List<String> lines = new ArrayList<>();
+        if (scenario.calibration() == null) {
+            lines.add("- Scenario not calibrated: its runs per side, threshold and metrics without a verdict"
+                    + " were not set by a noise test, so its verdicts may include false positives.");
+        }
         for (RunRecord run : runs) {
             for (String warning : run.conditions().warnings()) {
                 lines.add("- " + run.name() + ": " + warning);
@@ -131,6 +135,8 @@ public final class MarkdownReport {
 
     private static void appendParameters(StringBuilder out, StatisticsParameters p, Scenario scenario) {
         startSection(out, "Parameters");
+        out.append("- Workload: ").append(scenario.workload()).append('\n');
+        out.append("- Calibration: ").append(scenario.calibration() == null ? "none" : scenario.calibration()).append('\n');
         out.append("- Runs per side: ").append(p.runsPerSide()).append('\n');
         out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
         out.append("- Metrics without a verdict: ").append(list(scenario.metricsWithoutVerdict(), ", ")).append('\n');

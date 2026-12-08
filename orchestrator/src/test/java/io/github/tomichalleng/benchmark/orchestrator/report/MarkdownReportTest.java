@@ -31,7 +31,7 @@ class MarkdownReportTest {
     private static final Scenario SCENARIO = new Scenario("chunks-generation", "chunks-generation", "quick", "worlds/chunks-generation",
             1L, 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0, "centerX", 200.5),
             Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny", "IsSpawningNPC", false),
-            List.of("tick_max_ms"));
+            List.of("tick_max_ms"), "docs/decisions/0007-quick-mode-calibration.md");
 
     private static final ComparisonSpec CONFIGURATIONS = new ComparisonSpec(
             new ConfigurationSpec("vanilla", "/srv/0.7.7/Server/HytaleServer.jar", "/srv/0.7.7/Assets.zip",
@@ -111,14 +111,14 @@ class MarkdownReportTest {
 
     @Test
     void noScenarioParametersSaysNone() {
-        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- Scenario parameters: none\n"), report);
     }
 
     @Test
     void noMetricsWithoutVerdictSaysNone() {
-        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of());
+        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- Metrics without a verdict: none\n"), report);
     }
@@ -126,9 +126,31 @@ class MarkdownReportTest {
     @Test
     void noWorldSettingsSaysNone() {
         var allOn = new Scenario("chunks-generation-all-on", "chunks-generation", "quick", "worlds/chunks-generation-all-on",
-                1L, 15, 120, 3, 0.05, Map.of(), Map.of(), List.of());
+                1L, 15, 120, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(allOn, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
         assertTrue(report.contains("- World settings: none\n"), report);
+    }
+
+    @Test
+    void parametersShowTheWorkloadEvenWhenTheNameDiffers() {
+        var allOn = new Scenario("chunks-generation-all-on", "chunks-generation", "quick", "worlds/chunks-generation-all-on",
+                1L, 15, 120, 3, 0.05, Map.of(), Map.of(), List.of(), null);
+        String report = MarkdownReport.generate(allOn, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+        assertTrue(report.contains("- Workload: chunks-generation\n"), report);
+    }
+
+    @Test
+    void anUncalibratedScenarioIsWarnedAboutAtTheTop() {
+        // Even with clean runs: its verdicts were never checked by a noise test (SPEC labels such results).
+        var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
+        List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
+
+        String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, cleanRuns, PARAMETERS);
+
+        int section = report.indexOf("## Warnings");
+        int warning = report.indexOf("- Scenario not calibrated:");
+        assertTrue(section >= 0 && section < warning && warning < report.indexOf("## Summary"), report);
+        assertTrue(report.contains("- Calibration: none\n"), report);
     }
 
     @Test

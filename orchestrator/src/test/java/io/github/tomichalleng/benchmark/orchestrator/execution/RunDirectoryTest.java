@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** Each run gets a fresh directory: a copy of the reference world, the mods and the agent's config. */
 class RunDirectoryTest {
 
-    private static final Scenario SCENARIO = new Scenario("idle", "idle", "quick", "worlds/base", 1L, 15, 30, 3, 0.05, Map.of(), Map.of(), List.of());
+    private static final Scenario SCENARIO = new Scenario("idle", "idle", "quick", "worlds/base", 1L, 15, 30, 3, 0.05, Map.of(), Map.of(), List.of(), null);
 
     @TempDir
     Path temp;

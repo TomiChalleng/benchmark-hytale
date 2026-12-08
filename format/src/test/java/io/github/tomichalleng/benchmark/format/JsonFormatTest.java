@@ -99,7 +99,8 @@ class JsonFormatTest {
               "relativeThreshold": 0.05,
               "parameters": {"radius": 8, "inFlight": 8},
               "worldSettings": {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny"},
-              "metricsWithoutVerdict": ["tick_max_ms"]
+              "metricsWithoutVerdict": ["tick_max_ms"],
+              "calibration": "docs/decisions/0007-quick-mode-calibration.md"
             }
             """;
 
@@ -107,8 +108,25 @@ class JsonFormatTest {
     void readsTheContractScenario() throws Exception {
         Scenario expected = new Scenario("chunks-generation", "chunks-generation", "quick", "worlds/base", 12345L,
                 15, 120, 3, 0.05, Map.of("radius", 8.0, "inFlight", 8.0),
-                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), List.of("tick_max_ms"));
+                Map.of("IsGameTimePaused", true, "ForcedWeather", "Zone1_Sunny"), List.of("tick_max_ms"),
+                "docs/decisions/0007-quick-mode-calibration.md");
         assertEquals(expected, JsonFormat.readScenario(SCENARIO_JSON));
+    }
+
+    @Test
+    void calibrationIsRequired() {
+        // Like every known field: null says "not calibrated", a missing one is a mistake.
+        String json = SCENARIO_JSON.replace(",\n  \"calibration\": \"docs/decisions/0007-quick-mode-calibration.md\"", "");
+        assertFalse(json.contains("calibration"), json);
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
+        assertTrue(e.getMessage().contains("calibration"), e.getMessage());
+    }
+
+    @Test
+    void aScenarioWithoutCalibrationIsRead() throws Exception {
+        // A new scenario, before its noise test: allowed, and the report says so.
+        String json = scenarioWith("calibration", "null");
+        assertNull(JsonFormat.readScenario(json).calibration());
     }
 
     @Test
@@ -177,7 +195,9 @@ class JsonFormatTest {
         "relativeThreshold  | 1",
         "mode               | \"turbo\"",
         "workload           | \"\"",
-        "workload           | \" \""
+        "workload           | \" \"",
+        "calibration        | \"\"",
+        "calibration        | \" \""
     })
     void invalidScenarioFailsNamingTheField(String field, String jsonValue) {
         String json = scenarioWith(field, jsonValue);
