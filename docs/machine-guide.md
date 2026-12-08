@@ -36,6 +36,8 @@ sudo archlinux-java set java-25-openjdk
 
 The server's heap is set in the comparison file (`jvmArgs`), and it must be the same on both sides unless memory is what you are comparing. `chunks-generation` needs `-Xms8G -Xmx8G` (decision 0006): with less, the heap fills during the generation, the server starts unloading chunks in a hurry and a full collection can stop it for about a second inside the measured window.
 
+With `inFlight: 32` (decision 0008), one collection in 30 noise runs still reached 89 % of the heap, so 8 GB is the minimum, not a comfortable margin.
+
 So the machine needs about 12 GB of RAM or more. With less, use a smaller heap on both sides: the comparison stays fair, but noisier, and its numbers are not comparable with those of an 8 GB heap.
 
 ## Chunks in flight

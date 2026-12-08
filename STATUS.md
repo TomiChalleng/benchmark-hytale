@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (Task 13 closed, decision 0007; Task 14 in progress)
+Last updated: 2026-12-07 (plan 1 finished: Task 14, note 0008)
 
 ## Done
 
@@ -23,6 +23,8 @@ Last updated: 2026-12-07 (Task 13 closed, decision 0007; Task 14 in progress)
 - Task 12, pieces (e) and (f): the `GC` group (`gc_pause_total_ms`, `gc_pauses`, `gc_full_collections`) in both scenarios, read with the standard `GarbageCollectorMXBean`s; checked against the GC log on the laptop.
 - Task 12 closed (decision 0006): `chunks-generation` stays at radius 24 and comparisons use `-Xms8G -Xmx8G`; checked with runs at 4, 6 and 8 GB.
 - Task 13 closed (decision 0007): `FalsePositiveRateTest`; scenarios gain `workload` and `metricsWithoutVerdict` (`not judged` verdict); `chunks-generation` calibrated to 5 runs per side, threshold 5 %, `tick_max_ms`, `tick_mean_ms` and `ticks_over_budget` not judged; `scenarios/chunks-generation-all-on.json`; the machine conditions record Turbo Boost and warn when it is on. Three noise runs with Turbo Boost off: no false `likely`, about 11 minutes each.
+- Task 14 closed (decision 0008): the sensitivity check found that `inFlight: 8` limited the scenario; `chunks-generation` now keeps 32 chunks in flight, the quick mode was recalibrated (note 0007, three noise runs, no false positive), and B with 10 processors gave `generation_total_ms` +6.6 %, `likely regression`. README with usage; review checklist with what was learned.
+- **Plan 1 is finished.**
 - Research: `docs/research/how-established-benchmarks-work.md` (how game and software benchmarks work, their problems, and how plan 1 compares).
 - User decision: quality comes first; the 5-minute quick-mode target is only a preference (design §4 and §7.2.1).
 - First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
@@ -31,9 +33,8 @@ Last updated: 2026-12-07 (Task 13 closed, decision 0007; Task 14 in progress)
 
 ## Next
 
-- Task 14 (sensitivity check, close plan 1, note 0008), in progress. User decision: instead of the plan's `-XX:ActiveProcessorCount=3` (2 generator threads instead of 9: a huge effect that could exceed the 120 s limit), compare A with B = A plus `ActiveProcessorCount` 10 and 11 (`comparisons/sensitivity-10.local.json`, `sensitivity-11.local.json` on the laptop). Result: the generator used 7 and 8 threads instead of 9 (server log), and **nothing changed** (`generation_total_ms` −0.4 % and −0.9 %, `no change`). Either the scenario's own `inFlight: 8` caps how many chunks are generated at once (throughput ≈ 8 / 98.6 ms per chunk), or the 6 physical cores are already saturated. Open decision for the user: check whether `inFlight` limits the scenario (one run with a larger value), and/or repeat the sensitivity check with fewer processors (6 → 3 generator threads, 8 → 5), where an effect is certain.
-- Then a whole-branch review of the commits after `af1fdc7` by a separate reviewer.
-- Ideas from the research for later (section 7 of the research note): record the kernel version; check that the warm-up was enough (first against second half of the window); publishing rules for full mode (disclosure, mods must not detect the agent, the desktop PC).
+- A whole-branch review of the commits after `af1fdc7` by a separate reviewer, then fixes of its important findings.
+- Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, and `tick_p99_ms`, which got noisier with `inFlight: 32`.
 
 ## Pending on the user's side
 
@@ -71,3 +72,6 @@ Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G` unless said otherwise,
 - Calibrated `chunks-generation` (5 runs per side, 8 GB, `-Xlog:gc`): with Turbo Boost on, 8 min 46 s, CPU 82-94 °C, B-5 throttled 6 times, no false positive. With Turbo Boost off (`intel_pstate/no_turbo`): three runs of 10 min 48-54 s (runs of 63-66 s), CPU 55-63 °C, no warnings, generation 34.7-34.9 s, no false positive; CV `generation_total_ms` 0.9-1.5 %, `generation_chunk_p95_ms` 3.5-7.6 %, `tick_p95_ms` 3.1-4.6 %, `tick_p99_ms` 2.6-5.4 % (all in note 0007). With Turbo Boost off the mean frequency of all 12 logical CPUs is 2450-2550 MHz, below the 2700 MHz base (idle cores).
 - `chunks-generation-all-on` (no world settings), Turbo Boost off: 11 min 6 s, no false positive, noise within the range above, ticks about 7 % heavier.
 - Sensitivity (Turbo Boost off): B with `-XX:ActiveProcessorCount=10` (generator normal-priority threads 9 → 7): 10 min 49 s, `generation_total_ms` −0.4 % [−1138, +734] ms, `no change`; with `=11` (9 → 8): 10 min 52 s, −0.9 % [−555, +522] ms, `no change`. Generator thread counts per processor count (server mode, `HytaleGenerator.getDefaultConcurrency`): 12 → 3/9/11, 11 → 3/8/10, 10 → 3/7/9, 8 → 3/5/7, 5-6 → 1/3/4, 3-4 → 1/2/3.
+- `inFlight` A/A runs (Turbo Boost off, one each): 8 → 34.8 s, 16 → 32.1 s, 32 → 28.1 s, 64 → 30.3 s for the 2401 chunks.
+- Recalibration with `inFlight: 32`: three noise runs of 9 min 43 s - 10 min 41 s, no false positive; generation 28.0, 28.3 and 31.9 s (run 3 13 % slower on both sides: drift between sessions); one GC at 89 % of the heap in one of 30 runs (note 0007).
+- Sensitivity with `inFlight: 32`, B = A plus `-XX:ActiveProcessorCount=10`: 10 min 22 s, `generation_total_ms` +6.6 % [+262, +2935] ms `likely regression`; `tick_p95_ms` −19.8 % and `tick_p99_ms` −8.7 % `likely improvement` (note 0008).

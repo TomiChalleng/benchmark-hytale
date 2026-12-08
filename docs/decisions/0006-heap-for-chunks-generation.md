@@ -34,3 +34,7 @@ The example comparisons (`comparisons/example.json`, `comparisons/noise.example.
 
 - The machine needs about 12 GB of RAM or more (the heap, the JVM's memory outside the heap, the run directory on tmpfs and the system). With less, a smaller heap on both sides still gives a fair comparison, but closer to full collections and to the server's desperate unloading, and its numbers are not comparable with those of an 8 GB heap.
 - A real server with a 4 GB heap (the usual minimum) would show memory effects this scenario does not measure. Memory is plan 2's work (§7.3 of the design).
+
+## Addendum (Task 14)
+
+With `inFlight: 32` (note 0008), one GC in 30 noise runs happened with 89 % of the heap in use, inside the measured window; the rest stayed at 79 % or less, and there was no full collection. The user kept 8 GB (note 0007, "Recalibration with 32 chunks in flight").

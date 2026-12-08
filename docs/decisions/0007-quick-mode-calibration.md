@@ -83,3 +83,38 @@ With this noise (Turbo Boost off), the simulation estimates that about 9 % of A/
 - A real change in `tick_max_ms`, `tick_mean_ms` or `ticks_over_budget` gets no verdict; it still shows in the table.
 - With Turbo Boost off, absolute numbers are about 30 % slower than on a real server with it on, and a change that only matters at high clock speeds could look smaller.
 - All of this was measured on one laptop. Another machine needs its own noise test.
+
+## Recalibration with 32 chunks in flight (Task 14)
+
+The sensitivity check (note 0008) showed that with `inFlight: 8` the scenario, not the server, limited the generation. The user chose `inFlight: 32`, which saturates the generator on the laptop. Everything else above stays: 5 runs per side, a 5 % threshold, the same three metrics not judged, Turbo Boost off, 8 GB.
+
+Three A/A noise runs with `inFlight: 32` (Turbo Boost off, 2026-12-07):
+
+| Run | Duration | Generation (mean) | Verdicts (no change / inconclusive / not judged) | False `likely` |
+|---|---|---|---|---|
+| 1 | 9 min 43 s | 28.0 s | 3 / 6 / 3 | none |
+| 2 | 9 min 48 s | 28.3 s | 2 / 7 / 3 | none |
+| 3 | 10 min 41 s | 31.9 s | 3 / 6 / 3 | none |
+
+Coefficient of variation over the 10 runs of each noise run:
+
+| Metric | `inFlight: 32` | `inFlight: 8` (above) |
+|---|---|---|
+| `generation_total_ms` | 1.0-1.8 % | 0.9-1.5 % |
+| `generation_chunk_p50_ms` | 2.6-4.9 % | 0.0-0.1 % |
+| `generation_chunk_p95_ms` | 3.4-6.9 % | 3.5-7.6 % |
+| `gc_pause_total_ms` | 4.8-5.8 % | 4.1-7.5 % |
+| `gc_pauses` | 9.3-13.3 % | 6.3-13.9 % |
+| `tick_p50_ms` | 2.0-2.2 % | 0.7-1.5 % |
+| `tick_p95_ms` | 4.5-7.9 % | 3.1-4.6 % |
+| `tick_p99_ms` | 7.8-11.4 % | 2.6-5.4 % |
+| `tick_mean_ms` (not judged) | 10.5-12.9 % | 7.7-8.8 % |
+| `tick_max_ms` (not judged) | 37.0-72.9 % | 19.8-66.2 % |
+| `ticks_over_budget` (not judged) | 55.9-109.1 % | 49.9-82.0 % |
+
+**Criterion 1 is still met**, and a comparison now takes about 10 minutes. What changed:
+
+- The time per chunk includes the queue, so it is noisier and was `inconclusive` in all three runs; `generation_total_ms` (generation capacity) keeps its low noise and is the metric that matters.
+- Ticks are heavier (`tick_p95_ms` about 6.2-7.3 ms instead of 3.9-4.0) and `tick_p99_ms` noisier; it keeps its verdict for now, but it is the first candidate for `not judged` if it gives a false `likely`.
+- **Drift between sessions:** run 3 was 13 % slower than runs 1 and 2 on both sides, at the same temperatures. Inside a comparison the ABBA order cancels it (the verdict stayed `no change`), but absolute numbers from different sessions must never be compared.
+- **Memory:** with more chunks in memory at once, one GC in one run (run 1, A-2) happened with 89 % of the heap in use, inside the measured window; the other 29 runs stayed at 79 % or less. Decision 0006's criterion (below 85 % in every run) was broken once. The user kept 8 GB, since it was a single moment before a collection; it is to be watched in the GC logs.
