@@ -50,6 +50,7 @@ public final class MarkdownReport {
         appendWarnings(out, scenario, runs);
         appendSummary(out, metrics);
         appendMetricGroups(out, metrics);
+        appendNotes(out, runs);
         appendMachineConditions(out, runs);
         appendConfigurations(out, comparison);
         appendParameters(out, parameters, scenario);
@@ -100,6 +101,27 @@ public final class MarkdownReport {
                         difference(m), interval(m.interval()), m.verdict().text(), detectable(m.detectableEffect()));
             }
         }
+    }
+
+    /** Each distinct note once, with the runs that have it, or "(all runs)"; nothing if there are none. */
+    private static void appendNotes(StringBuilder out, List<RunRecord> runs) {
+        // LinkedHashMap keeps the notes in the order they first appear.
+        Map<String, List<String>> runsByNote = new LinkedHashMap<>();
+        for (RunRecord run : runs) {
+            for (String note : run.result().notes()) {
+                List<String> names = runsByNote.computeIfAbsent(note, n -> new ArrayList<>());
+                if (!names.contains(run.name())) {
+                    names.add(run.name());
+                }
+            }
+        }
+        if (runsByNote.isEmpty()) {
+            return;
+        }
+        startSection(out, "Notes");
+        runsByNote.forEach((note, names) -> out.append("- ").append(note)
+                .append(names.size() == runs.size() ? " (all runs)" : " (" + String.join(", ", names) + ")")
+                .append('\n'));
     }
 
     private static void appendMachineConditions(StringBuilder out, List<RunRecord> runs) {

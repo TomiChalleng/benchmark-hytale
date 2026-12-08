@@ -27,6 +27,10 @@
 | ticks_over_budget | ticks | 0.00 | 2.00 | +2.00 | [+1.00, +3.00] | likely regression | — |
 | x_ms | ms | 3.00 | — | — | — | missing in B | — |
 
+## Notes
+
+- unclassified systems: com.example.mod.FooSystem (B-1, B-2, B-3)
+
 ## Machine conditions
 
 | Run | Hytale | Java | CPU | Kernel | Governor | Turbo | Mean freq. (MHz) | Base freq. (MHz) | Max temp. (°C) | AC power |

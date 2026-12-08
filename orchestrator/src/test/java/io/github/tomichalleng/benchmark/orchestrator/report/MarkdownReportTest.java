@@ -58,15 +58,17 @@ class MarkdownReportTest {
     private static final MachineConditions ON_BATTERY = new MachineConditions("i5-11400H", null, "performance",
             true, 3900.0, 2700.0, null, false, List.of("on battery: the CPU may lower its frequency"));
 
-    private static RunRecord run(String side, int index, MachineConditions conditions) {
-        var result = new RunResult(1, "chunks-generation", "0.7.7", "25.0.1", 40, List.of(), null);
+    private static RunRecord run(String side, int index, MachineConditions conditions, String... notes) {
+        var result = new RunResult(2, "chunks-generation", "0.7.7", "25.0.1", 40, List.of(), List.of(notes), null);
         return new RunRecord(side, index, result, conditions);
     }
 
-    /** Runs in ABBA order; B-2 ran on battery. */
+    private static final String MOD_NOTE = "unclassified systems: com.example.mod.FooSystem";
+
+    /** Runs in ABBA order; B-2 ran on battery; B has a mod whose system is not in the subsystem table. */
     private static final List<RunRecord> RUNS = List.of(
-            run("A", 1, GOOD), run("B", 1, GOOD), run("B", 2, ON_BATTERY),
-            run("A", 2, GOOD), run("A", 3, GOOD), run("B", 3, GOOD));
+            run("A", 1, GOOD), run("B", 1, GOOD, MOD_NOTE), run("B", 2, ON_BATTERY, MOD_NOTE),
+            run("A", 2, GOOD), run("A", 3, GOOD), run("B", 3, GOOD, MOD_NOTE));
 
     private static String expectedReport() throws IOException {
         try (InputStream in = MarkdownReportTest.class.getResourceAsStream("/expected-report.md")) {
@@ -107,6 +109,20 @@ class MarkdownReportTest {
         List<RunRecord> cleanRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
         String withoutWarnings = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, cleanRuns, PARAMETERS);
         assertFalse(withoutWarnings.contains("## Warnings"));
+    }
+
+    @Test
+    void notesAppearOnlyWhenThereAreSome() {
+        List<RunRecord> quietRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, quietRuns, PARAMETERS);
+        assertFalse(report.contains("## Notes"), report);
+    }
+
+    @Test
+    void aNoteOfEveryRunSaysSo() {
+        List<RunRecord> runs = List.of(run("A", 1, GOOD, "same"), run("B", 1, GOOD, "same", "only B"));
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, METRICS, runs, PARAMETERS);
+        assertTrue(report.contains("## Notes\n\n- same (all runs)\n- only B (B-1)\n"), report);
     }
 
     @Test

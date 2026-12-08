@@ -24,7 +24,7 @@ class JsonFormatTest {
 
     private static final String RESULT_JSON = """
             {
-              "schemaVersion": 1,
+              "schemaVersion": 2,
               "scenario": "chunks-generation",
               "hytaleVersion": "0.7.7",
               "javaVersion": "25.0.1",
@@ -33,14 +33,16 @@ class JsonFormatTest {
                 {"name": "tick_p95_ms", "group": "Tick", "unit": "ms", "direction": "LOWER_IS_BETTER", "value": 12.5},
                 {"name": "ticks_measured", "group": "Tick", "unit": "ticks", "direction": "HIGHER_IS_BETTER", "value": 1200}
               ],
+              "notes": ["unclassified systems: com.example.mod.FooSystem"],
               "error": null
             }
             """;
 
     private static final RunResult RESULT = new RunResult(
-            1, "chunks-generation", "0.7.7", "25.0.1", 40.0,
+            2, "chunks-generation", "0.7.7", "25.0.1", 40.0,
             List.of(new Metric("tick_p95_ms", "Tick", "ms", Direction.LOWER_IS_BETTER, 12.5),
                     new Metric("ticks_measured", "Tick", "ticks", Direction.HIGHER_IS_BETTER, 1200)),
+            List.of("unclassified systems: com.example.mod.FooSystem"),
             null);
 
     @Test
@@ -55,9 +57,17 @@ class JsonFormatTest {
 
     @Test
     void differentSchemaVersionFails() {
-        String json = RESULT_JSON.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+        // Version 1, from plan 1, had no notes.
+        String json = RESULT_JSON.replace("\"schemaVersion\": 2", "\"schemaVersion\": 1");
         var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readResult(json));
-        assertTrue(e.getMessage().contains("schema version 2"), e.getMessage());
+        assertTrue(e.getMessage().contains("schema version 1"), e.getMessage());
+    }
+
+    @Test
+    void notesAreRequired() {
+        String json = RESULT_JSON.replace("\"notes\": [\"unclassified systems: com.example.mod.FooSystem\"],", "");
+        var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readResult(json));
+        assertTrue(e.getMessage().contains("notes"), e.getMessage());
     }
 
     @Test

@@ -12,18 +12,21 @@ import java.util.Objects;
  * @param javaVersion     version of the JVM that ran the server
  * @param measuredSeconds actual length of the measurement window
  * @param metrics         measured values
+ * @param notes           things the reader should know about this run that are neither metrics nor
+ *                        errors, such as systems the subsystem table does not classify; may be empty
  * @param error           {@code null} if the run went well; otherwise, what failed
  */
 public record RunResult(int schemaVersion, String scenario, String hytaleVersion, String javaVersion,
-        double measuredSeconds, List<Metric> metrics, String error) {
+        double measuredSeconds, List<Metric> metrics, List<String> notes, String error) {
 
     /** Bumped whenever the format changes in an incompatible way. */
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     public RunResult {
         Objects.requireNonNull(scenario, "scenario");
         Objects.requireNonNull(hytaleVersion, "hytaleVersion");
         Objects.requireNonNull(javaVersion, "javaVersion");
         metrics = List.copyOf(Objects.requireNonNull(metrics, "metrics"));
+        notes = List.copyOf(Objects.requireNonNull(notes, "notes"));
     }
 }

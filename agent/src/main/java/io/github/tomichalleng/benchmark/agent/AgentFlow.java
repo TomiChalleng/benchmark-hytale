@@ -197,15 +197,17 @@ public final class AgentFlow {
         reading.metrics().stream()
                 .filter(m -> keepTicksMeasured || !m.name().equals("ticks_measured"))
                 .forEach(metrics::add);
+        List<String> notes = new ArrayList<>();
         for (int i = 0; i < probes.size(); i++) {
             try {
                 metrics.addAll(readings.get(i).close(startNanos, endNanos));
+                notes.addAll(readings.get(i).notes());
             } catch (RuntimeException e) {
                 finish(List.of(), seconds, probeError(probes.get(i), e));
                 return;
             }
         }
-        finish(metrics, seconds, null);
+        finish(metrics, notes, seconds, null);
     }
 
     /** Opens every probe, in order; {@code null} if one failed, after writing the error. */
@@ -258,13 +260,17 @@ public final class AgentFlow {
 
     /** Writes the result and always shuts the server down, even if writing fails. Only the first call counts. */
     private void finish(List<Metric> metrics, double measuredSeconds, String error) {
+        finish(metrics, List.of(), measuredSeconds, error);
+    }
+
+    private void finish(List<Metric> metrics, List<String> notes, double measuredSeconds, String error) {
         if (!finished.compareAndSet(false, true)) {
             return;
         }
         Path output = Path.of(config.run().output());
         try {
             var result = new RunResult(RunResult.SCHEMA_VERSION, config.run().scenario().name(), hytaleVersion,
-                    Runtime.version().toString(), measuredSeconds, metrics, error);
+                    Runtime.version().toString(), measuredSeconds, metrics, notes, error);
             ResultWriter.writeAtomically(output, result);
         } catch (IOException | RuntimeException e) {
             // Without result.json, the orchestrator reports the run as failed and points to server.log.

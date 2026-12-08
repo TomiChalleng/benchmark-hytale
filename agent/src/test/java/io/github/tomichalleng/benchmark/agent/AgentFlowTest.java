@@ -323,6 +323,20 @@ class AgentFlowTest {
     }
 
     @Test
+    void probeNotesReachTheResult() throws Exception {
+        var first = new RecordingProbe("first", scheduler);
+        var second = new RecordingProbe("second", scheduler);
+        first.notes.add("unclassified systems: com.example.mod.FooSystem");
+        second.notes.add("another note");
+        moreProbes.addAll(List.of(first, second));
+
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        scheduler.runAll();
+
+        assertEquals(List.of("unclassified systems: com.example.mod.FooSystem", "another note"), result().notes());
+    }
+
+    @Test
     void aFailingProbeProducesAnErrorNamingIt() throws Exception {
         var threads = new RecordingProbe("threads", scheduler);
         threads.failOnClose = new IllegalStateException("thread CPU time is not supported");

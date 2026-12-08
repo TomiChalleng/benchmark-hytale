@@ -110,7 +110,7 @@ class QuickRunnerTest {
         int index = Integer.parseInt(run.substring(2));
         double value = (run.startsWith("A") ? 10 : 20) + index;
         var metric = new Metric("tick_p95_ms", "Tick", "ms", Direction.LOWER_IS_BETTER, value);
-        return JsonFormat.write(new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 1.0, List.of(metric), error));
+        return JsonFormat.write(new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 1.0, List.of(metric), List.of(), error));
     }
 
     /**

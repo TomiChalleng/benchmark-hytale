@@ -7,6 +7,11 @@ import java.util.List;
 @FunctionalInterface
 public interface WindowReading {
 
+    /** What the reader should know about the window that is not a metric; read after {@link #close}. */
+    default List<String> notes() {
+        return List.of();
+    }
+
     /**
      * Called as the measured window closes.
      *

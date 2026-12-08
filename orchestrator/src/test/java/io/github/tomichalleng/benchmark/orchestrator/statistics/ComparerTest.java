@@ -29,7 +29,7 @@ class ComparerTest {
     }
 
     private static RunRecord run(String side, int index, String scenario, String error, Metric... metrics) {
-        var result = new RunResult(1, scenario, "0.7.7", "25.0.1", 40, List.of(metrics), error);
+        var result = new RunResult(2, scenario, "0.7.7", "25.0.1", 40, List.of(metrics), List.of(), error);
         return new RunRecord(side, index, result, CONDITIONS);
     }
 

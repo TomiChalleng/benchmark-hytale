@@ -20,7 +20,7 @@ class ResultWriterTest {
     @Test
     void writesTheResultWithoutLeavingATemporaryFile() throws Exception {
         Path target = temp.resolve("result.json");
-        var result = new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 60, List.of(), null);
+        var result = new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 60, List.of(), List.of("a note"), null);
 
         ResultWriter.writeAtomically(target, result);
 

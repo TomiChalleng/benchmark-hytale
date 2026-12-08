@@ -31,7 +31,7 @@ class WorldPreparerTest {
 
     /** What the agent writes in prepare mode: no metrics, no error. */
     private static final String EMPTY_RESULT =
-            JsonFormat.write(new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 0, List.of(), null));
+            JsonFormat.write(new RunResult(RunResult.SCHEMA_VERSION, "idle", "0.7.7", "25", 0, List.of(), List.of(), null));
     private static final String DEFAULT_WORLD = "worlds/default";
 
     @TempDir
