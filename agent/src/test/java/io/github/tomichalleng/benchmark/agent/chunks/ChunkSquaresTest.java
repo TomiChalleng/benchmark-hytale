@@ -9,7 +9,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** The {@code parameters} of {@code scenarios/chunks-generation.json}, read and checked. */
-class ChunksGenerationParametersTest {
+class ChunkSquaresTest {
 
     /** Valid parameters: measured square around (200, 200), warm-up square around (-200, 200). */
     private static Map<String, Object> valid() {
@@ -25,14 +25,14 @@ class ChunksGenerationParametersTest {
     }
 
     private static String failure(Map<String, Object> p) {
-        return assertThrows(IllegalArgumentException.class, () -> ChunksGenerationParameters.from(p)).getMessage();
+        return assertThrows(IllegalArgumentException.class, () -> ChunkSquares.from("chunks-generation", p)).getMessage();
     }
 
     @Test
     void readsTheParameters() {
-        var p = ChunksGenerationParameters.from(valid());
+        var p = ChunkSquares.from("chunks-generation", valid());
 
-        assertEquals(new ChunksGenerationParameters(200, 200, 8, 8, -200, 200, 3), p);
+        assertEquals(new ChunkSquares(200, 200, 8, 8, -200, 200, 3), p);
         assertEquals(ChunkSet.spiral(200, 200, 8), p.measuredChunks());
         assertEquals(ChunkSet.spiral(-200, 200, 3), p.warmupChunks());
     }
@@ -52,6 +52,16 @@ class ChunksGenerationParametersTest {
         p.put("radious", 8.0);
 
         assertTrue(failure(p).contains("radious"), failure(p));
+    }
+
+    @Test
+    void anUnknownParameterNamesTheWorkloadItWasGivenTo() {
+        // chunks-generation and chunks-loading take the same squares.
+        var p = valid();
+        p.put("generate", 1.0);
+
+        var e = assertThrows(IllegalArgumentException.class, () -> ChunkSquares.from("chunks-loading", p));
+        assertTrue(e.getMessage().contains("chunks-loading takes"), e.getMessage());
     }
 
     @Test
@@ -89,8 +99,8 @@ class ChunksGenerationParametersTest {
 
     @Test
     void aWarmupSquareThatOverlapsTheMeasuredOneFails() {
-        // Measured: x from 192 to 208. Warm-up: x from 206 to 212, so x = 206..208 would be
-        // generated in the warm-up and only loaded in the measurement.
+        // Measured: x from 192 to 208. Warm-up: x from 206 to 212, so x = 206..208 would already
+        // be in memory when the measurement asks for them.
         var p = valid();
         p.put("warmupCenterX", 209.0);
 
@@ -103,6 +113,6 @@ class ChunksGenerationParametersTest {
         var p = valid();
         p.put("warmupCenterX", 212.0);
 
-        assertEquals(212, ChunksGenerationParameters.from(p).warmupCenterX());
+        assertEquals(212, ChunkSquares.from("chunks-generation", p).warmupCenterX());
     }
 }

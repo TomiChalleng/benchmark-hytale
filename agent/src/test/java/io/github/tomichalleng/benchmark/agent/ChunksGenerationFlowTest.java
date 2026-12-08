@@ -137,6 +137,14 @@ class ChunksGenerationFlowTest {
     }
 
     @Test
+    void everyRequestMayGenerate() throws Exception {
+        boot("measure");
+
+        assertEquals(34, world.generateFlags.size());
+        assertFalse(world.generateFlags.contains(false));
+    }
+
+    @Test
     void reportsTheChunkAndTickMetrics() throws Exception {
         boot("measure");
 
@@ -341,6 +349,8 @@ class ChunksGenerationFlowTest {
 
         final List<ChunkCoord> requested = new ArrayList<>();
         final Map<ChunkCoord, Long> requestedAt = new HashMap<>();
+        /** The {@code generate} argument of each request, in request order. */
+        final List<Boolean> generateFlags = new ArrayList<>();
         /** Chunks already in the reference world: they are loaded, not generated. */
         final Set<ChunkCoord> existing = new HashSet<>();
         final Set<ChunkCoord> failing = new HashSet<>();
@@ -350,10 +360,12 @@ class ChunksGenerationFlowTest {
         /** True while a chunk's future is being completed (the world thread, in the server). */
         boolean completing;
         private long generated;
+        private long loaded;
 
         @Override
-        public CompletableFuture<?> request(ChunkCoord chunk) {
+        public CompletableFuture<?> request(ChunkCoord chunk, boolean generate) {
             requested.add(chunk);
+            generateFlags.add(generate);
             requestedAt.put(chunk, scheduler.nowNanos());
             var future = new CompletableFuture<Object>();
             if (answers) {
@@ -363,7 +375,9 @@ class ChunksGenerationFlowTest {
                         if (failing.contains(chunk)) {
                             future.completeExceptionally(new IllegalStateException("generator crashed"));
                         } else {
-                            if (!existing.contains(chunk)) {
+                            if (existing.contains(chunk)) {
+                                loaded++;
+                            } else {
                                 generated++;
                             }
                             future.complete("chunk " + chunk);
@@ -379,6 +393,11 @@ class ChunksGenerationFlowTest {
         @Override
         public long generatedChunks() {
             return generated;
+        }
+
+        @Override
+        public long loadedChunks() {
+            return loaded;
         }
     }
 }

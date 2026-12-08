@@ -5,24 +5,25 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * The {@code parameters} of the {@code chunks-generation} scenario. All positions are in chunks.
+ * The {@code parameters} of the chunk scenarios ({@code chunks-generation} and {@code chunks-loading}):
+ * a warm-up square and a measured one. All positions are in chunks.
  * The constructor validates the values, so invalid parameters cannot exist.
  *
  * @param centerX       center of the measured square
  * @param centerZ       center of the measured square
  * @param radius        rings around the measured center: {@code (2·radius + 1)²} chunks
  * @param inFlight      how many chunks are requested at once
- * @param warmupCenterX center of the warm-up square, generated before the measurement
+ * @param warmupCenterX center of the warm-up square, requested before the measurement
  * @param warmupCenterZ center of the warm-up square
  * @param warmupRadius  rings around the warm-up center
  */
-public record ChunksGenerationParameters(int centerX, int centerZ, int radius, int inFlight, int warmupCenterX,
+public record ChunkSquares(int centerX, int centerZ, int radius, int inFlight, int warmupCenterX,
         int warmupCenterZ, int warmupRadius) {
 
     private static final List<String> NAMES =
             List.of("centerX", "centerZ", "radius", "inFlight", "warmupCenterX", "warmupCenterZ", "warmupRadius");
 
-    public ChunksGenerationParameters {
+    public ChunkSquares {
         if (radius < 0) {
             throw new IllegalArgumentException("radius cannot be negative (is " + radius + ")");
         }
@@ -36,22 +37,23 @@ public record ChunksGenerationParameters(int centerX, int centerZ, int radius, i
         if (Math.abs(centerX - warmupCenterX) <= reach && Math.abs(centerZ - warmupCenterZ) <= reach) {
             throw new IllegalArgumentException("the warm-up square around (" + warmupCenterX + ", " + warmupCenterZ
                     + ") overlaps the measured square around (" + centerX + ", " + centerZ
-                    + "): those chunks would be loaded, not generated, during the measurement");
+                    + "): those chunks would already be in memory when the measurement asks for them");
         }
     }
 
     /**
+     * @param workload   the scenario's workload, named in the message about an unknown parameter
      * @param parameters the scenario's {@code parameters}; every one is required, and each must be a whole number
      * @throws IllegalArgumentException naming the parameter that is missing, unknown or invalid
      */
-    public static ChunksGenerationParameters from(Map<String, Object> parameters) {
+    public static ChunkSquares from(String workload, Map<String, Object> parameters) {
         for (String name : new TreeSet<>(parameters.keySet())) {
             if (!NAMES.contains(name)) {
-                throw new IllegalArgumentException("unknown parameter '" + name + "' (chunks-generation takes "
+                throw new IllegalArgumentException("unknown parameter '" + name + "' (" + workload + " takes "
                         + String.join(", ", NAMES) + ")");
             }
         }
-        return new ChunksGenerationParameters(whole(parameters, "centerX"), whole(parameters, "centerZ"),
+        return new ChunkSquares(whole(parameters, "centerX"), whole(parameters, "centerZ"),
                 whole(parameters, "radius"), whole(parameters, "inFlight"), whole(parameters, "warmupCenterX"),
                 whole(parameters, "warmupCenterZ"), whole(parameters, "warmupRadius"));
     }
@@ -71,12 +73,12 @@ public record ChunksGenerationParameters(int centerX, int centerZ, int radius, i
         return (int) d;
     }
 
-    /** The chunks whose generation is measured, in spiral order. */
+    /** The chunks whose generation or loading is measured, in spiral order. */
     public List<ChunkCoord> measuredChunks() {
         return ChunkSet.spiral(centerX, centerZ, radius);
     }
 
-    /** The chunks generated before the measurement, to warm up the generator. */
+    /** The chunks requested before the measurement, to warm up the server. */
     public List<ChunkCoord> warmupChunks() {
         return ChunkSet.spiral(warmupCenterX, warmupCenterZ, warmupRadius);
     }

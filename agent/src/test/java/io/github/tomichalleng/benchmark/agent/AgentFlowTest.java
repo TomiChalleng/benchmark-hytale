@@ -85,12 +85,17 @@ class AgentFlowTest {
     /** The idle scenario never asks for chunks. */
     private static final ChunkWorld NO_CHUNKS = new ChunkWorld() {
         @Override
-        public CompletableFuture<?> request(ChunkCoord chunk) {
+        public CompletableFuture<?> request(ChunkCoord chunk, boolean generate) {
             throw new AssertionError("idle must not request chunks");
         }
 
         @Override
         public long generatedChunks() {
+            throw new AssertionError("idle must not count chunks");
+        }
+
+        @Override
+        public long loadedChunks() {
             throw new AssertionError("idle must not count chunks");
         }
     };

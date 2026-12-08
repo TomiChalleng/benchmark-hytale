@@ -1,7 +1,7 @@
 package io.github.tomichalleng.benchmark.agent;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
-import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkSquares;
 import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
 import io.github.tomichalleng.benchmark.agent.players.FakePlayers;
 import io.github.tomichalleng.benchmark.agent.players.PacketTally;
@@ -29,7 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <pre>
  * boot ── warm-up ──▶ window start ── measurement ──▶ window end: read ticks, write result.json, shut down
  * </pre>
- * {@code chunks-generation}: see {@link ChunksGenerationScenario}; the window is the measured generation.
+ * {@code chunks-generation} and {@code chunks-loading}: see {@link ChunkScenario}; the window is the
+ * measured square.
  * {@code players-smoke}: the fake players join, then as {@code idle}; they leave once the window is read.
  * Before anything else, it checks that the server loaded the scenario's world.
  * Whatever happens, the server is shut down at the end. If something goes wrong,
@@ -43,7 +44,7 @@ public final class AgentFlow {
     static final double TICK_BUDGET_MS = 33;
 
     /** The workloads this agent can run (a scenario's {@code workload} field). */
-    static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation", "players-smoke");
+    static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation", "chunks-loading", "players-smoke");
     /** How long the fake players may take to leave once the window is read. */
     static final Duration LEAVE_LIMIT = Duration.ofSeconds(20);
 
@@ -63,7 +64,7 @@ public final class AgentFlow {
      * @param ticks         where the tick durations are read from
      * @param probes        what is measured over the window besides the ticks, in report order
      * @param world         what the server loaded
-     * @param chunks        the world's chunks, for {@code chunks-generation}
+     * @param chunks        the world's chunks, for {@code chunks-generation} and {@code chunks-loading}
      * @param players       where fake players join, for the workloads that have them
      * @param shutdown      shuts the server down
      * @param scheduler     the clock and the timer
@@ -111,7 +112,8 @@ public final class AgentFlow {
         }
         switch (scenario.workload()) {
             case "idle" -> startIdle(scenario);
-            case "chunks-generation" -> startChunksGeneration(scenario, bootNanos);
+            case "chunks-generation" -> startChunks(scenario, bootNanos, ChunkScenario.Work.GENERATION);
+            case "chunks-loading" -> startChunks(scenario, bootNanos, ChunkScenario.Work.LOADING);
             case "players-smoke" -> startPlayersSmoke(scenario);
             default -> finish(List.of(), 0, "unknown workload '" + scenario.workload() + "' in scenario '"
                     + scenario.name() + "': the agent knows " + String.join(", ", KNOWN_WORKLOADS));
@@ -133,20 +135,20 @@ public final class AgentFlow {
     }
 
     /**
-     * {@code chunks-generation}: generate a warm-up square, then a measured one, and measure
-     * the generation and the ticks while it lasted.
+     * {@code chunks-generation} and {@code chunks-loading}: generate (or load) a warm-up square, then
+     * a measured one, and measure that work and the ticks while it lasted.
      */
-    private void startChunksGeneration(Scenario scenario, long bootNanos) {
-        ChunksGenerationParameters parameters;
+    private void startChunks(Scenario scenario, long bootNanos, ChunkScenario.Work work) {
+        ChunkSquares squares;
         try {
-            parameters = ChunksGenerationParameters.from(scenario.parameters());
+            squares = ChunkSquares.from(scenario.workload(), scenario.parameters());
         } catch (IllegalArgumentException e) {
-            finish(List.of(), 0, "invalid chunks-generation parameters: " + e.getMessage());
+            finish(List.of(), 0, "invalid " + scenario.workload() + " parameters: " + e.getMessage());
             return;
         }
-        var generation = new ChunksGenerationScenario(parameters, chunks, scheduler, scenario.warmupSeconds(),
+        var chunkScenario = new ChunkScenario(work, squares, chunks, scheduler, scenario.warmupSeconds(),
                 scenario.measurementSeconds());
-        generation.run(bootNanos, new ChunksGenerationScenario.Listener() {
+        chunkScenario.run(bootNanos, new ChunkScenario.Listener() {
             private volatile List<WindowReading> readings;
 
             @Override
@@ -156,13 +158,13 @@ public final class AgentFlow {
 
             @Override
             public void measured(long startNanos, long endNanos, long[] latenciesNanos) {
-                // ticks_measured is left out: this window lasts as long as the generation, so a
-                // faster generation has fewer ticks, which would read as a regression.
+                // ticks_measured is left out: this window lasts as long as the measured square, so
+                // faster work has fewer ticks, which would read as a regression.
                 if (readings == null) {
                     return; // a probe failed to open, and the result already says so
                 }
                 finishWindow(startNanos, endNanos, readings,
-                        ChunksGenerationScenario.metrics(startNanos, endNanos, latenciesNanos), false,
+                        ChunkScenario.metrics(work, startNanos, endNanos, latenciesNanos), false,
                         Map.of("chunk", (long) latenciesNanos.length));
             }
 

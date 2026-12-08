@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * are completed by hand ({@link ManualRequester}) and time is a fake clock, so the tests
  * decide the order in which chunks finish.
  */
-class GenerationDriverTest {
+class ChunkDriverTest {
 
     private static final long MILLISECOND = 1_000_000L;
 
@@ -33,8 +33,11 @@ class GenerationDriverTest {
 
     private long now;
 
-    private GenerationDriver driver(ChunkRequester requester, int inFlight) {
-        return new GenerationDriver(requester, inFlight, () -> now);
+    /** What an empty answer means, as the scenario explains it. */
+    private static final String EMPTY = "is not in the reference world";
+
+    private ChunkDriver driver(ChunkRequester requester, int inFlight) {
+        return new ChunkDriver(requester, inFlight, () -> now, EMPTY);
     }
 
     @Test
@@ -42,7 +45,7 @@ class GenerationDriverTest {
         List<ChunkCoord> chunks = ChunkSet.spiral(0, 0, 2); // 25 chunks
         var requester = new ManualRequester();
 
-        CompletableFuture<long[]> done = driver(requester, 3).generate(chunks);
+        CompletableFuture<long[]> done = driver(requester, 3).requestAll(chunks);
 
         assertEquals(3, requester.requested.size(), "the first 3 are requested at once");
         while (!requester.pending.isEmpty()) {
@@ -56,7 +59,7 @@ class GenerationDriverTest {
     @Test
     void latenciesAreInListOrder() throws Exception {
         var requester = new ManualRequester();
-        CompletableFuture<long[]> done = driver(requester, 2).generate(List.of(A, B, C)); // A and B at t = 0
+        CompletableFuture<long[]> done = driver(requester, 2).requestAll(List.of(A, B, C)); // A and B at t = 0
 
         now = 5 * MILLISECOND;
         requester.complete(B); // B took 5 ms; C is requested now
@@ -72,7 +75,7 @@ class GenerationDriverTest {
     void driverFailsIfAChunkFails() {
         var failing = new ChunkCoord(3, -4);
         var requester = new ManualRequester();
-        CompletableFuture<long[]> done = driver(requester, 2).generate(List.of(A, failing, B, C));
+        CompletableFuture<long[]> done = driver(requester, 2).requestAll(List.of(A, failing, B, C));
 
         requester.fail(failing, new IllegalStateException("generator crashed"));
 
@@ -84,15 +87,16 @@ class GenerationDriverTest {
     }
 
     @Test
-    void aChunkThatCompletesWithNothingFails() {
-        // The server completes the request with null when it is shutting down.
+    void aChunkThatCompletesWithNothingFailsWithTheCallersExplanation() {
+        // The server completes the request with null when it is shutting down, or, when it may not
+        // generate, when the chunk is not on disk: only the scenario knows which explanation fits.
         var requester = new ManualRequester();
-        CompletableFuture<long[]> done = driver(requester, 2).generate(List.of(A, B));
+        CompletableFuture<long[]> done = driver(requester, 2).requestAll(List.of(A, B));
 
         requester.completeWithNothing(B);
 
         String message = done.exceptionNow().getMessage();
-        assertTrue(message.contains("(1, 0)"), message);
+        assertTrue(message.contains("(1, 0)") && message.contains(EMPTY), message);
     }
 
     @Test
@@ -102,7 +106,7 @@ class GenerationDriverTest {
             throw new NoSuchMethodError("getChunkReferenceAsync");
         };
 
-        CompletableFuture<long[]> done = driver(broken, 2).generate(List.of(A, B));
+        CompletableFuture<long[]> done = driver(broken, 2).requestAll(List.of(A, B));
 
         String message = done.exceptionNow().getMessage();
         assertTrue(message.contains("(0, 0)"), message);
@@ -122,7 +126,7 @@ class GenerationDriverTest {
         ChunkRequester loaded = CompletableFuture::completedFuture;
         List<ChunkCoord> chunks = ChunkSet.spiral(0, 0, 150); // 90,601 chunks
 
-        long[] latencies = driver(loaded, 1).generate(chunks).get(30, TimeUnit.SECONDS);
+        long[] latencies = driver(loaded, 1).requestAll(chunks).get(30, TimeUnit.SECONDS);
 
         assertEquals(90_601, latencies.length);
     }
@@ -144,7 +148,7 @@ class GenerationDriverTest {
             };
             List<ChunkCoord> chunks = ChunkSet.spiral(0, 0, 8); // 289 chunks
 
-            long[] latencies = new GenerationDriver(async, 8, System::nanoTime).generate(chunks).get(30, TimeUnit.SECONDS);
+            long[] latencies = new ChunkDriver(async, 8, System::nanoTime, EMPTY).requestAll(chunks).get(30, TimeUnit.SECONDS);
 
             assertEquals(289, latencies.length);
             assertTrue(maxAtOnce.get() <= 8, "at most 8 at once, saw " + maxAtOnce.get());

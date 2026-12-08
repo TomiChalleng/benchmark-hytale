@@ -7,27 +7,31 @@ import java.util.concurrent.CompletionException;
 import java.util.function.LongSupplier;
 
 /**
- * Generates a list of chunks with at most {@code inFlight} requests at once, and measures
- * how long each chunk took, from its request until it was ready.
+ * Requests a list of chunks (to be generated or loaded) with at most {@code inFlight} requests at
+ * once, and measures how long each chunk took, from its request until it was ready.
  */
-public final class GenerationDriver {
+public final class ChunkDriver {
 
     private final ChunkRequester requester;
     private final int inFlight;
     private final LongSupplier clock;
+    private final String whenEmpty;
 
     /**
      * @param requester asks the server for each chunk
      * @param inFlight  how many chunks may be requested at once; at least 1
      * @param clock     the current time in nanoseconds ({@code System.nanoTime} in the server)
+     * @param whenEmpty what a chunk that comes back empty means, ending the sentence
+     *                  "chunk (x, z) ...": only the scenario knows whether it may be missing from disk
      */
-    public GenerationDriver(ChunkRequester requester, int inFlight, LongSupplier clock) {
+    public ChunkDriver(ChunkRequester requester, int inFlight, LongSupplier clock, String whenEmpty) {
         if (inFlight < 1) {
             throw new IllegalArgumentException("inFlight must be at least 1 (is " + inFlight + ")");
         }
         this.requester = Objects.requireNonNull(requester, "requester");
         this.inFlight = inFlight;
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.whenEmpty = Objects.requireNonNull(whenEmpty, "whenEmpty");
     }
 
     /**
@@ -36,12 +40,12 @@ public final class GenerationDriver {
      * @return completes with each chunk's latency in nanoseconds, in list order; or fails at
      *         the first chunk that fails, naming it. No request starts after a failure.
      */
-    public CompletableFuture<long[]> generate(List<ChunkCoord> chunks) {
-        return new Generation(List.copyOf(chunks)).start();
+    public CompletableFuture<long[]> requestAll(List<ChunkCoord> chunks) {
+        return new Requests(List.copyOf(chunks)).start();
     }
 
-    /** One call to {@link #generate}. Requests complete on other threads, so its state is guarded by {@code this}. */
-    private final class Generation {
+    /** One call to {@link #requestAll}. Requests complete on other threads, so its state is guarded by {@code this}. */
+    private final class Requests {
 
         private final List<ChunkCoord> chunks;
         private final long[] latencies;
@@ -53,7 +57,7 @@ public final class GenerationDriver {
         /** Whether some thread is already inside {@link #requestNext()}'s loop. */
         private boolean requesting;
 
-        Generation(List<ChunkCoord> chunks) {
+        Requests(List<ChunkCoord> chunks) {
             this.chunks = chunks;
             this.latencies = new long[chunks.size()];
         }
@@ -119,7 +123,7 @@ public final class GenerationDriver {
                 return;
             }
             if (value == null) {
-                fail(chunk, "was not generated: the server gave nothing back (is it shutting down?)", null);
+                fail(chunk, whenEmpty, null);
                 return;
             }
             boolean all;

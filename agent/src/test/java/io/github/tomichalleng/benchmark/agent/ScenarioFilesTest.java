@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
+import io.github.tomichalleng.benchmark.agent.chunks.ChunkSquares;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.agent.players.PacketTally;
 import io.github.tomichalleng.benchmark.agent.players.PlayerSpec;
@@ -82,7 +82,7 @@ class ScenarioFilesTest {
         Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
         Scenario idle = read(scenarios().resolve("idle.json"));
 
-        ChunksGenerationParameters parameters = ChunksGenerationParameters.from(chunks.parameters()); // throws if invalid
+        ChunkSquares parameters = ChunkSquares.from("chunks-generation", chunks.parameters()); // throws if invalid
         assertEquals("quick", chunks.mode());
         // Enough chunks in flight to saturate the server's generator on the laptop, not more (Task 14):
         // 8 -> 34.8 s, 16 -> 32.1 s, 32 -> 28.1 s, 64 -> 30.3 s for the same 2401 chunks.
@@ -156,7 +156,7 @@ class ScenarioFilesTest {
             case "idle" -> { }
             case "chunks-generation" -> {
                 reported.remove("ticks_measured"); // its window lasts as long as the generation (AgentFlow)
-                ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
+                ChunkScenario.metrics(ChunkScenario.Work.GENERATION, 0, 1_000_000L, new long[] {1_000_000L}).stream()
                         .map(Metric::name).forEach(reported::add);
             }
             case "players-smoke" -> {
