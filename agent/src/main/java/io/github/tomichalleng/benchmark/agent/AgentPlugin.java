@@ -9,6 +9,8 @@ import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.JmxGcSource;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.agent.systems.SystemTimingsProbe;
+import io.github.tomichalleng.benchmark.agent.threads.JmxThreadCpu;
+import io.github.tomichalleng.benchmark.agent.threads.ThreadCpuProbe;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -48,7 +50,8 @@ public final class AgentPlugin extends JavaPlugin {
         // The probes, in the order their metrics appear in the result.
         List<WindowProbe> probes = List.of(
                 new GcProbe(new JmxGcSource()),
-                new SystemTimingsProbe(new HytaleSystemTimings()));
+                new SystemTimingsProbe(new HytaleSystemTimings()),
+                new ThreadCpuProbe(new JmxThreadCpu(), scheduler));
         AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), probes, new HytaleWorldProbe(),
                 new HytaleChunkWorld(), this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
