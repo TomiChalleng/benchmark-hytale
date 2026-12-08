@@ -11,8 +11,9 @@ import java.util.Optional;
 /**
  * The {@code Memory} metrics of the window (plan 2 design, 5.11): {@code alloc_mb}, the memory
  * every thread allocated, and {@code heap_after_gc_max_mb}, the largest heap in use right after a
- * collection, which is what the live data needs. The flow adds the allocation per unit of work
- * with {@link #perUnit}.
+ * collection, which is what the live data needs. Without a collection inside the window, that is
+ * the heap after the last collection before it: the heap in use at its end would be mostly garbage.
+ * The flow adds the allocation per unit of work with {@link #perUnit}.
  */
 public final class MemoryProbe implements WindowProbe {
 
@@ -22,6 +23,8 @@ public final class MemoryProbe implements WindowProbe {
     private final MemorySource source;
     /** The window being measured, if any; collections outside a window are ignored. */
     private volatile Reading current;
+    /** The heap in use after the latest collection seen, or -1 before the first one. */
+    private volatile long lastHeapAfter = -1;
     private boolean listening;
 
     public MemoryProbe(MemorySource source) {
@@ -43,7 +46,7 @@ public final class MemoryProbe implements WindowProbe {
     @Override
     public WindowReading open() {
         listen();
-        var reading = new Reading(source.totalAllocatedBytes());
+        var reading = new Reading(source.totalAllocatedBytes(), lastHeapAfter);
         current = reading;
         return reading;
     }
@@ -51,6 +54,7 @@ public final class MemoryProbe implements WindowProbe {
     private synchronized void listen() {
         if (!listening) {
             source.onCollection(heapAfter -> {
+                lastHeapAfter = heapAfter;
                 Reading reading = current;
                 if (reading != null) {
                     reading.collected(heapAfter);
@@ -77,12 +81,15 @@ public final class MemoryProbe implements WindowProbe {
     private final class Reading implements WindowReading {
 
         private final long allocatedAtStart;
+        /** The heap after the last collection before the window, or -1 if there was none. */
+        private final long heapAfterBefore;
         private final List<String> notes = new ArrayList<>();
         private long heapAfterMax = -1;
         private boolean closed;
 
-        Reading(long allocatedAtStart) {
+        Reading(long allocatedAtStart, long heapAfterBefore) {
             this.allocatedAtStart = allocatedAtStart;
+            this.heapAfterBefore = heapAfterBefore;
         }
 
         synchronized void collected(long heapAfter) {
@@ -102,10 +109,14 @@ public final class MemoryProbe implements WindowProbe {
             if (current == this) {
                 current = null;
             }
-            if (heap < 0) {
+            if (heap < 0 && heapAfterBefore >= 0) {
+                heap = heapAfterBefore;
+                notes.add("no garbage collection in the window: heap_after_gc_max_mb is the heap after the last"
+                        + " collection before it");
+            } else if (heap < 0) {
                 heap = source.heapUsedBytes();
-                notes.add("no garbage collection in the window: heap_after_gc_max_mb is the heap in use at its end,"
-                        + " garbage included");
+                notes.add("no garbage collection since the agent started: heap_after_gc_max_mb is the heap in use at"
+                        + " the window's end, garbage included");
             }
             return List.of(
                     new Metric("alloc_mb", GROUP, "MB", Direction.LOWER_IS_BETTER, allocated / MB),

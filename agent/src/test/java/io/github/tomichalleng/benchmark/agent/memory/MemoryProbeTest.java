@@ -94,6 +94,23 @@ class MemoryProbeTest {
     }
 
     @Test
+    void withoutACollectionInTheWindowTheLastOneBeforeItIsReported() {
+        // An idle world rarely collects: the heap in use at the window's end is mostly garbage, which
+        // gave 490 MB on one side and 2283 MB on the other in an A/A comparison of idle.
+        probe.check();
+        memory.collect(900 * MB);
+        memory.collect(300 * MB);
+        WindowReading reading = probe.open();
+        memory.heapUsed = 2000 * MB;
+
+        List<Metric> metrics = reading.close(0, 0);
+
+        assertEquals(300, value(metrics, "heap_after_gc_max_mb"), 1e-9);
+        assertEquals(1, reading.notes().size());
+        assertTrue(reading.notes().get(0).contains("last collection before"), reading.notes().get(0));
+    }
+
+    @Test
     void perUnitDividesTheAllocation() {
         List<Metric> metrics = List.of(new Metric("alloc_mb", "Memory", "MB", Direction.LOWER_IS_BETTER, 10));
 
