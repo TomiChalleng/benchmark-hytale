@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.format.Direction;
+import io.github.tomichalleng.benchmark.format.InvalidFormatException;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunConfig;
@@ -389,6 +390,45 @@ class QuickRunnerTest {
 
         assertTrue(e.getMessage().contains("B-2"), e.getMessage());
         assertFalse(Files.exists(dir.resolve("report.md")));
+    }
+
+    @Test
+    void compareOfAFolderWrittenBeforeWorkloadNamesTheFileAndWhy() throws Exception {
+        Path dir = runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar);
+        Files.delete(dir.resolve("report.md"));
+        Path agentConfig = dir.resolve("A-1/benchmark-agent.json");
+        removeField(agentConfig, "workload"); // as bench wrote it before Task 13
+
+        var e = assertThrows(InvalidFormatException.class, () -> QuickRunner.compare(dir));
+
+        assertTrue(e.getMessage().contains(agentConfig.toString()), e.getMessage());
+        assertTrue(e.getMessage().contains("workload"), e.getMessage());
+        assertTrue(e.getMessage().contains("older version of bench"), e.getMessage());
+        assertFalse(Files.exists(dir.resolve("report.md")));
+    }
+
+    @Test
+    void compareOfAFolderWithOldMachineConditionsNamesTheFileAndWhy() throws Exception {
+        Path dir = runner(Map.of()).run(scenario(referenceWorld), comparison, agentJar);
+        Files.delete(dir.resolve("report.md"));
+        Path conditions = dir.resolve("B-2/conditions.json");
+        removeField(conditions, "turboBoost"); // as bench wrote it before Task 13
+
+        var e = assertThrows(InvalidFormatException.class, () -> QuickRunner.compare(dir));
+
+        assertTrue(e.getMessage().contains(conditions.toString()), e.getMessage());
+        assertTrue(e.getMessage().contains("turboBoost"), e.getMessage());
+        assertTrue(e.getMessage().contains("older version of bench"), e.getMessage());
+        assertFalse(e.getMessage().contains("server.log"), "the server's log has nothing to do with it: " + e.getMessage());
+        assertFalse(Files.exists(dir.resolve("report.md")));
+    }
+
+    /** Removes {@code "field": value,} from a JSON file written by {@link JsonFormat} (one field per line). */
+    private static void removeField(Path json, String field) throws IOException {
+        String before = Files.readString(json);
+        String after = before.replaceFirst("\\s*\"" + field + "\"\\s*:\\s*[^,\\n]*,", "");
+        assertFalse(after.equals(before), field + " not found in " + json);
+        Files.writeString(json, after);
     }
 
     // ---------- Ctrl+C: Main's shutdown hook calls stop() ----------

@@ -192,14 +192,23 @@ public final class QuickRunner {
      *
      * @return the path of {@code report.md}
      * @throws RunFailedException if a run of the plan has no valid result: a report is never made with fewer runs
+     * @throws InvalidFormatException if a saved file does not match this version's format, naming the file
      */
     public static Path compare(Path resultsDir) throws RunFailedException, IOException, InvalidFormatException {
         Path agentConfig = resultsDir.resolve("A-1").resolve(RunDirectory.AGENT_CONFIG_NAME);
-        Scenario scenario = JsonFormat.readRunConfig(Files.readString(agentConfig)).scenario();
+        Scenario scenario = readSaved(agentConfig, JsonFormat::readRunConfig).scenario();
         ComparisonSpec comparison = JsonFormat.readComparison(Files.readString(resultsDir.resolve(COMPARISON)));
 
+        List<PlannedRun> plan = RunPlan.abba(scenario.runsPerSide());
+        // Machine conditions gained fields over time; a missing file is an aborted run, which readRun reports.
+        for (PlannedRun run : plan) {
+            Path conditions = resultsDir.resolve(run.name()).resolve(CONDITIONS);
+            if (Files.isRegularFile(conditions)) {
+                readSaved(conditions, JsonFormat::readConditions);
+            }
+        }
         List<RunRecord> runs = new ArrayList<>();
-        for (PlannedRun run : RunPlan.abba(scenario.runsPerSide())) {
+        for (PlannedRun run : plan) {
             runs.add(readRun(resultsDir, run));
         }
 
@@ -213,6 +222,26 @@ public final class QuickRunner {
         Path report = resultsDir.resolve(REPORT);
         Files.writeString(report, MarkdownReport.generate(scenario, comparison, metrics, runs, parameters));
         return report;
+    }
+
+    /** Reads one of the JSON formats from its text. */
+    @FunctionalInterface
+    private interface FormatReader<T> {
+        T read(String json) throws InvalidFormatException;
+    }
+
+    /**
+     * Reads a file saved in a results folder. If it does not match the current format, the
+     * error names the file and says why that usually happens: the format changed since it was written.
+     */
+    private static <T> T readSaved(Path file, FormatReader<T> reader) throws IOException, InvalidFormatException {
+        try {
+            return reader.read(Files.readString(file));
+        } catch (InvalidFormatException e) {
+            throw new InvalidFormatException(file + ": " + e.getMessage()
+                    + ". It does not match this version of bench: a results folder written by an older version"
+                    + " of bench cannot be compared again; run the comparison again.", e);
+        }
     }
 
     /** The comparison as it is saved: every path absolute, as it was checked. */
