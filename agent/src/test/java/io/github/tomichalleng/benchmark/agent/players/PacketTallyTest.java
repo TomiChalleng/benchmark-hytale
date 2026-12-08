@@ -77,15 +77,19 @@ class PacketTallyTest {
     }
 
     @Test
-    void metricsAreInTheNetworkGroupAndLowerIsBetter() {
+    void totalsAreInTheNetworkGroupTypesInPacketsAndLowerIsBetter() {
         // Sending fewer bytes for the same work is better; whether the work is the same is the
-        // orchestrator's check (plan 2 design, 5.8).
+        // orchestrator's check (plan 2 design, 5.8). The types have a group of their own, which
+        // the report trims as it trims the systems: there are about 200 of them.
         var tally = new PacketTally(List.of("SetChunk"));
 
         Map<String, Metric> byName = PacketTally.metrics(tally.snapshot(), tally.snapshot()).stream()
                 .collect(Collectors.toMap(Metric::name, Function.identity()));
 
-        byName.values().forEach(m -> assertEquals("Network", m.group(), m.name()));
+        List.of("packets_total", "bytes_before_total", "bytes_wire_total")
+                .forEach(name -> assertEquals("Network", byName.get(name).group(), name));
+        List.of("packets_SetChunk", "bytes_before_SetChunk", "bytes_after_SetChunk")
+                .forEach(name -> assertEquals("Packets", byName.get(name).group(), name));
         byName.values().forEach(m -> assertEquals(Direction.LOWER_IS_BETTER, m.direction(), m.name()));
         assertEquals("packets", byName.get("packets_total").unit());
         assertEquals("bytes", byName.get("bytes_wire_total").unit());

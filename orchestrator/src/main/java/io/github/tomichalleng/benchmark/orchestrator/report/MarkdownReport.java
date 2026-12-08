@@ -26,6 +26,8 @@ public final class MarkdownReport {
 
     /** The group of per-system timings: dozens of metrics, so only the most expensive are shown. */
     static final String SYSTEMS_GROUP = "Systems";
+    /** The fake players' packets per type: about 200 types, most of them sending nothing. */
+    static final String PACKETS_GROUP = "Packets";
     static final int SHOWN_SYSTEMS = 10;
 
     /** Written wherever a value is not available. */
@@ -84,17 +86,25 @@ public final class MarkdownReport {
         startSection(out, "Summary");
         for (Verdict verdict : SUMMARY_ORDER) {
             List<MetricComparison> withVerdict = metrics.stream().filter(m -> m.verdict() == verdict).toList();
-            // Systems that are not judged are counted, not named: there are dozens of them.
-            List<String> names = withVerdict.stream()
-                    .filter(m -> verdict != Verdict.NOT_JUDGED || !m.group().equals(SYSTEMS_GROUP))
-                    .map(MetricComparison::name).toList();
-            long systems = withVerdict.size() - names.size();
             if (withVerdict.isEmpty()) {
                 continue;
             }
-            out.append("- **").append(capitalize(verdict.text())).append(":** ").append(String.join(", ", names));
+            // Systems and packet types that are not judged are counted, not named: there are dozens.
+            List<String> names = withVerdict.stream()
+                    .filter(m -> verdict != Verdict.NOT_JUDGED || !isCounted(m))
+                    .map(MetricComparison::name).toList();
+            List<String> counts = new ArrayList<>();
+            long systems = countIn(withVerdict, verdict, SYSTEMS_GROUP);
+            long packets = countIn(withVerdict, verdict, PACKETS_GROUP);
             if (systems > 0) {
-                out.append(names.isEmpty() ? "" : " and ").append(systems).append(" systems");
+                counts.add(systems + " systems");
+            }
+            if (packets > 0) {
+                counts.add(packets + " packet metrics");
+            }
+            out.append("- **").append(capitalize(verdict.text())).append(":** ").append(String.join(", ", names));
+            if (!counts.isEmpty()) {
+                out.append(names.isEmpty() ? "" : " and ").append(String.join(" and ", counts));
             }
             out.append('\n');
         }
@@ -110,19 +120,35 @@ public final class MarkdownReport {
             startSection(out, group.getKey());
             out.append("| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict | Detectable from |\n");
             out.append("|---|---|---|---|---|---|---|---|\n");
-            List<MetricComparison> rows = group.getKey().equals(SYSTEMS_GROUP)
-                    ? mostExpensive(group.getValue())
-                    : group.getValue();
+            List<MetricComparison> rows = switch (group.getKey()) {
+                case SYSTEMS_GROUP -> mostExpensive(group.getValue());
+                case PACKETS_GROUP -> group.getValue().stream().filter(m -> !zeroOnBothSides(m)).toList();
+                default -> group.getValue();
+            };
             for (MetricComparison m : rows) {
                 row(out, m.name(), m.unit(), number(m.medianA()), number(m.medianB()),
                         difference(m), interval(m.interval()), m.verdict().text(), detectable(m.detectableEffect()));
             }
             int leftOut = group.getValue().size() - rows.size();
             if (leftOut > 0) {
-                out.append('\n').append(leftOut)
-                        .append(" cheaper systems are left out here; every run's result.json has them all.\n");
+                String what = group.getKey().equals(SYSTEMS_GROUP) ? " cheaper systems"
+                        : " rows of packet types that sent nothing";
+                out.append('\n').append(leftOut).append(what)
+                        .append(" are left out here; every run's result.json has them all.\n");
             }
         }
+    }
+
+    private static boolean isCounted(MetricComparison m) {
+        return m.group().equals(SYSTEMS_GROUP) || m.group().equals(PACKETS_GROUP);
+    }
+
+    private static long countIn(List<MetricComparison> metrics, Verdict verdict, String group) {
+        return verdict != Verdict.NOT_JUDGED ? 0 : metrics.stream().filter(m -> m.group().equals(group)).count();
+    }
+
+    private static boolean zeroOnBothSides(MetricComparison m) {
+        return m.medianA() != null && m.medianA() == 0 && m.medianB() != null && m.medianB() == 0;
     }
 
     /** The {@value #SHOWN_SYSTEMS} systems with the largest median on either side, most expensive first. */

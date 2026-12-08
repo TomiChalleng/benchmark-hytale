@@ -4,6 +4,7 @@ import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
 import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
 import io.github.tomichalleng.benchmark.agent.players.FakePlayers;
+import io.github.tomichalleng.benchmark.agent.players.PacketTally;
 import io.github.tomichalleng.benchmark.agent.players.PlayerServer;
 import io.github.tomichalleng.benchmark.agent.players.PlayerSpec;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
@@ -207,6 +208,7 @@ public final class AgentFlow {
             return;
         }
         long packetsAtStart = fakePlayers.packetsReceived();
+        PacketTally.Snapshot encodedAtStart = players.packets().snapshot();
         scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> {
             long end = scheduler.nowNanos();
             double seconds = (end - start) / 1e9;
@@ -221,8 +223,9 @@ public final class AgentFlow {
                         + " the server's protocol may have changed");
                 return;
             }
-            WindowResult window = readWindow(start, end, readings, PlayersSmoke.metrics(joinNanos, packets), true,
-                    Map.of());
+            List<Metric> smokeMetrics = new ArrayList<>(PlayersSmoke.metrics(joinNanos, packets));
+            smokeMetrics.addAll(PacketTally.metrics(encodedAtStart, players.packets().snapshot()));
+            WindowResult window = readWindow(start, end, readings, smokeMetrics, true, Map.of());
             if (window.error() != null) {
                 finish(List.of(), seconds, window.error());
                 return;

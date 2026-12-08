@@ -13,12 +13,14 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * The packets the server sent the fake players, per type, as its encoder framed them (plan 2
  * design, 5.8): {@code bytes_before} is the serialized size, {@code bytes_after} what went into the
- * frame (header and payload, compressed where the protocol compresses that type). Safe to add to
- * from many threads.
+ * frame (header and payload, compressed where the protocol compresses that type). The totals are
+ * in the {@code Network} group; the types, about 200 of them, in {@code Packets}, which the report
+ * trims. Safe to add to from many threads.
  */
 public final class PacketTally {
 
-    private static final String GROUP = "Network";
+    private static final String TOTALS = "Network";
+    private static final String TYPES = "Packets";
 
     /** What one type had sent so far. */
     public record Counts(long packets, long bytesBefore, long bytesAfter) {
@@ -74,18 +76,18 @@ public final class PacketTally {
         long before = window.values().stream().mapToLong(Counts::bytesBefore).sum();
         long after = window.values().stream().mapToLong(Counts::bytesAfter).sum();
         List<Metric> metrics = new ArrayList<>(List.of(
-                metric("packets_total", "packets", packets),
-                metric("bytes_before_total", "bytes", before),
-                metric("bytes_wire_total", "bytes", after)));
+                metric("packets_total", TOTALS, "packets", packets),
+                metric("bytes_before_total", TOTALS, "bytes", before),
+                metric("bytes_wire_total", TOTALS, "bytes", after)));
         window.forEach((type, counts) -> {
-            metrics.add(metric("packets_" + type, "packets", counts.packets()));
-            metrics.add(metric("bytes_before_" + type, "bytes", counts.bytesBefore()));
-            metrics.add(metric("bytes_after_" + type, "bytes", counts.bytesAfter()));
+            metrics.add(metric("packets_" + type, TYPES, "packets", counts.packets()));
+            metrics.add(metric("bytes_before_" + type, TYPES, "bytes", counts.bytesBefore()));
+            metrics.add(metric("bytes_after_" + type, TYPES, "bytes", counts.bytesAfter()));
         });
         return metrics;
     }
 
-    private static Metric metric(String name, String unit, long value) {
-        return new Metric(name, GROUP, unit, Direction.LOWER_IS_BETTER, value);
+    private static Metric metric(String name, String group, String unit, long value) {
+        return new Metric(name, group, unit, Direction.LOWER_IS_BETTER, value);
     }
 }

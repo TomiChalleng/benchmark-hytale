@@ -30,7 +30,8 @@ public final class HytalePlayerServer implements PlayerServer {
     /** Every packet sent to the players, by type; made at the first join, once the protocol is loaded. */
     private PacketTally packets;
 
-    /** The packets sent to the fake players so far, every known type included. */
+    /** Every known type is included, so every run reports the same metrics. */
+    @Override
     public synchronized PacketTally packets() {
         if (packets == null) {
             packets = new PacketTally(HytalePacketEncoder.knownTypes());

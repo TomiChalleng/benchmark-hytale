@@ -17,6 +17,7 @@ import io.github.tomichalleng.benchmark.orchestrator.statistics.Verdict;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -113,7 +114,7 @@ class MarkdownReportTest {
 
     /** Twelve systems, not judged; system_S1_ms costs 1 ms in A, ..., system_S12_ms 12 ms. */
     private static List<MetricComparison> withTwelveSystems() {
-        List<MetricComparison> all = new java.util.ArrayList<>(METRICS);
+        List<MetricComparison> all = new ArrayList<>(METRICS);
         for (int i = 1; i <= 12; i++) {
             all.add(new MetricComparison("system_S" + i + "_ms", "Systems", "ms", LOWER_IS_BETTER,
                     (double) i, i + 0.5, new Interval(0.5, 0.1, 0.9), Verdict.NOT_JUDGED, null));
@@ -131,6 +132,35 @@ class MarkdownReportTest {
         assertFalse(systems.contains("| system_S1_ms |"), systems);
         assertTrue(systems.contains("2 cheaper systems are left out here; every run's result.json has them all."),
                 systems);
+    }
+
+    /** The packet metrics of two types: SetChunk sent some, ServerMessage nothing on either side. */
+    private static List<MetricComparison> withPacketTypes() {
+        List<MetricComparison> all = new ArrayList<>(METRICS);
+        all.add(new MetricComparison("packets_SetChunk", "Packets", "packets", LOWER_IS_BETTER,
+                100.0, 110.0, new Interval(10, 0, 20), Verdict.NOT_JUDGED, null));
+        all.add(new MetricComparison("packets_ServerMessage", "Packets", "packets", LOWER_IS_BETTER,
+                0.0, 0.0, new Interval(0, 0, 0), Verdict.NOT_JUDGED, null));
+        all.add(new MetricComparison("bytes_before_ServerMessage", "Packets", "bytes", LOWER_IS_BETTER,
+                0.0, 0.0, new Interval(0, 0, 0), Verdict.NOT_JUDGED, null));
+        return all;
+    }
+
+    @Test
+    void packetTypesThatSentNothingAreLeftOut() {
+        // About 200 types are reported in every run; most send nothing in a scenario.
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, withPacketTypes(), RUNS, PARAMETERS);
+        String packets = report.substring(report.indexOf("## Packets"));
+        assertTrue(packets.contains("| packets_SetChunk |"), packets);
+        assertFalse(packets.contains("ServerMessage"), packets);
+        assertTrue(packets.contains("2 rows of packet types that sent nothing are left out here; every run's"
+                + " result.json has them all."), packets);
+    }
+
+    @Test
+    void theSummaryCountsThePacketMetricsInsteadOfNamingThem() {
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, withPacketTypes(), RUNS, PARAMETERS);
+        assertTrue(report.contains("- **Not judged:** tick_max_ms and 3 packet metrics\n"), report);
     }
 
     @Test

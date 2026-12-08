@@ -8,6 +8,7 @@ import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.players.FakePlayer;
 import io.github.tomichalleng.benchmark.agent.players.MovementSpeeds;
+import io.github.tomichalleng.benchmark.agent.players.PacketTally;
 import io.github.tomichalleng.benchmark.agent.players.Path;
 import io.github.tomichalleng.benchmark.agent.players.PlayerServer;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
@@ -20,6 +21,7 @@ import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -59,6 +61,8 @@ class PlayersSmokeFlowTest {
     private Long failureAt;
     /** Whether the player's leave completes. */
     private boolean leaves = true;
+    /** The packets the server sent, as its encoder counted them; the tests add to it at given times. */
+    private final PacketTally packets = new PacketTally(List.of("SetChunk", "Ping"));
 
     @BeforeEach
     void setUp() {
@@ -69,6 +73,11 @@ class PlayersSmokeFlowTest {
         @Override
         public MovementSpeeds speeds() {
             return new MovementSpeeds(5.5, 7.0, 10.32);
+        }
+
+        @Override
+        public PacketTally packets() {
+            return packets;
         }
 
         @Override
@@ -166,6 +175,21 @@ class PlayersSmokeFlowTest {
         assertEquals(300, value(result, "packets_received"), 1e-9);
         assertEquals(31, value(result, "ticks_measured"), 1e-9); // a fixed window, as idle's
         assertEquals(3.0, result.measuredSeconds(), 1e-9);
+    }
+
+    @Test
+    void reportsThePacketsOfTheWindowByType() throws Exception {
+        // One packet during the join, before the window, and one inside it.
+        scheduler.after(Duration.ofSeconds(1), () -> packets.add("SetChunk", 1000, 200));
+        scheduler.after(Duration.ofSeconds(4), () -> packets.add("SetChunk", 3000, 300));
+
+        RunResult result = run();
+
+        assertEquals(1, value(result, "packets_total"), 1e-9);
+        assertEquals(3000, value(result, "bytes_before_total"), 1e-9);
+        assertEquals(300, value(result, "bytes_wire_total"), 1e-9);
+        assertEquals(1, value(result, "packets_SetChunk"), 1e-9);
+        assertEquals(0, value(result, "packets_Ping"), 1e-9);
     }
 
     @Test

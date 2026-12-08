@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
+import io.github.tomichalleng.benchmark.agent.players.PacketTally;
 import io.github.tomichalleng.benchmark.agent.players.PlayerSpec;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -158,8 +159,11 @@ class ScenarioFilesTest {
                 ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
                         .map(Metric::name).forEach(reported::add);
             }
-            case "players-smoke" -> PlayersSmoke.metrics(1_000_000L, 1).stream()
-                    .map(Metric::name).forEach(reported::add);
+            case "players-smoke" -> {
+                PlayersSmoke.metrics(1_000_000L, 1).stream().map(Metric::name).forEach(reported::add);
+                var none = new PacketTally(List.of()).snapshot(); // the totals; the types depend on the server
+                PacketTally.metrics(none, none).stream().map(Metric::name).forEach(reported::add);
+            }
             default -> throw new AssertionError("no metric list for workload " + workload);
         }
         return reported;

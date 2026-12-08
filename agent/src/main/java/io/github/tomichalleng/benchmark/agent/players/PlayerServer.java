@@ -8,6 +8,9 @@ public interface PlayerServer {
     /** The game's own movement speeds, from its default movement configuration. */
     MovementSpeeds speeds();
 
+    /** Every packet sent to the fake players so far, as the server's encoder framed it, by type. */
+    PacketTally packets();
+
     /**
      * Starts the join of one fake player and returns at once; its client plays the protocol from
      * then on, and the player reaches gameplay later, or fails.

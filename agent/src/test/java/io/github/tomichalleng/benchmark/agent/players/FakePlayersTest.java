@@ -74,6 +74,11 @@ class FakePlayersTest {
         }
 
         @Override
+        public PacketTally packets() {
+            return new PacketTally(List.of());
+        }
+
+        @Override
         public FakePlayer join(String name, InetSocketAddress address, Path path, int viewRadius) {
             var player = new Player(name, address, path, viewRadius);
             int index = joined.size();
