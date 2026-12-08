@@ -23,8 +23,11 @@ cp $jar $work/mods/
 set -l repo (pwd)
 cd $work
 echo "server running (about 4 minutes); log in $work/server.log"
-timeout 600 java -Xms8G -Xmx8G $argv -jar $server/Server/HytaleServer.jar --assets $server/Assets.zip \
-    --auth-mode offline --bind 127.0.0.1:25599 --universe $work/universe --disable-file-watcher >server.log 2>&1
+# stdin from /dev/null: the server's console reads stdin, and a process that reads the terminal
+# outside the foreground is stopped by the system. --foreground lets Ctrl+C reach the server;
+# -k 30 kills it if it has not shut down 30 s after the limit.
+timeout --foreground -k 30 600 java -Xms8G -Xmx8G $argv -jar $server/Server/HytaleServer.jar --assets $server/Assets.zip \
+    --auth-mode offline --bind 127.0.0.1:25599 --universe $work/universe --disable-file-watcher </dev/null >server.log 2>&1
 set -l code $status
 cd $repo
 cp $work/server.log $results/
