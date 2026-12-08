@@ -7,6 +7,8 @@ import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.JmxGcSource;
+import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
+import io.github.tomichalleng.benchmark.agent.systems.SystemTimingsProbe;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -43,7 +45,11 @@ public final class AgentPlugin extends JavaPlugin {
             stopServer();
         });
         String version = Objects.requireNonNullElse(ManifestUtil.getVersion(), "unknown");
-        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), List.of(new GcProbe(new JmxGcSource())), new HytaleWorldProbe(),
+        // The probes, in the order their metrics appear in the result.
+        List<WindowProbe> probes = List.of(
+                new GcProbe(new JmxGcSource()),
+                new SystemTimingsProbe(new HytaleSystemTimings()));
+        AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), probes, new HytaleWorldProbe(),
                 new HytaleChunkWorld(), this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
     }
