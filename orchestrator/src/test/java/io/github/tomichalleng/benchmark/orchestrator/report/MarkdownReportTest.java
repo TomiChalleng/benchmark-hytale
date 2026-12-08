@@ -169,6 +169,21 @@ class MarkdownReportTest {
     }
 
     @Test
+    void fakePlayersAreShownInsteadOfNone() {
+        // With players the world spin-waits between ticks instead of sleeping (decision 0002, Q10).
+        var one = new Scenario("players-smoke", "players-smoke", "quick", "worlds/players-smoke", 1L, 5, 20, 3, 0.05,
+                Map.of("players", 1.0, "mode", "fly"), Map.of(), List.of(), null);
+        var many = new Scenario("network", "network", "quick", "worlds/network", 1L, 5, 20, 3, 0.05,
+                Map.of("players", 8.0, "mode", "fly"), Map.of(), List.of(), null);
+
+        String oneReport = MarkdownReport.generate(one, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+        String manyReport = MarkdownReport.generate(many, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
+
+        assertTrue(oneReport.contains("- Players: 1 fake player (worlds tick in active mode)\n"), oneReport);
+        assertTrue(manyReport.contains("- Players: 8 fake players (worlds tick in active mode)\n"), manyReport);
+    }
+
+    @Test
     void noJudgedMetricsSaysNone() {
         var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);

@@ -206,8 +206,7 @@ public final class MarkdownReport {
                 .append(scenario.measurementSeconds()).append(" s, seed ").append(scenario.seed())
                 .append(", reference world ").append(scenario.referenceWorld()).append('\n');
         out.append("- Scenario parameters: ").append(scenarioParameters(scenario)).append('\n');
-        // Plan 1 scenarios have no players; with players the world ticks differently (decision 0002, Q10).
-        out.append("- Players: none (worlds tick in idle mode)\n");
+        out.append("- Players: ").append(players(scenario)).append('\n');
         out.append("- World settings: ").append(worldSettings(scenario)).append('\n');
     }
 
@@ -222,6 +221,18 @@ public final class MarkdownReport {
             default -> String.valueOf(value);
         }));
         return String.join(", ", pairs);
+    }
+
+    /**
+     * The fake players, from the scenario's {@code players} parameter. Without players the world
+     * sleeps between ticks; with them it spin-waits (decision 0002, Q10), so the two never compare.
+     */
+    private static String players(Scenario scenario) {
+        if (!(scenario.parameters().get("players") instanceof Double count)) {
+            return "none (worlds tick in idle mode)";
+        }
+        long n = count.longValue();
+        return n + (n == 1 ? " fake player" : " fake players") + " (worlds tick in active mode)";
     }
 
     /** "ForcedWeather=Zone1_Sunny, IsGameTimePaused=true", in name order; "none" if there are none. */
