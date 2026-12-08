@@ -181,7 +181,7 @@ At the end of each run, save: how many entities there are, of which type and whe
 
 ## 8. Risks and open questions
 
-1. **Can fake players that load chunks be created with the plugin API?** Not confirmed. First step of the plan: a quick throwaway spike or reading the server code through Shared Source. If the API does not allow it, the fallback is Mixin with Hyinit. (Decision 0002: `PlayerRef` has a public constructor; it looks feasible.)
+1. **Can fake players that load chunks be created with the plugin API?** Not confirmed. First step of the plan: a quick throwaway spike or reading the server code through Shared Source. If the API does not allow it, the fallback is Mixin with Hyinit. (Decision 0002: `PlayerRef` has a public constructor; it looks feasible. Decision 0009: confirmed by a spike, with a fake connection and no Mixin.)
 2. **Does the server already expose per-system times?** There are internal commands such as `/npc benchmark`. Before writing our own counters, check what exists. (Decision 0002: yes, `Store.getSystemMetrics()`.)
 3. **Authentication:** check whether the local server requires online authentication for fake players, or whether an offline mode exists for testing. (The server accepts `--auth-mode offline`.)
 4. **Determinism:** AI and world generation may use randomness not controlled by the seed. This matters little for v1 (the statistics absorb it), but it is central to phase 2.
