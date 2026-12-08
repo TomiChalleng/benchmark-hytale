@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
+import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.agent.gc.GcSource;
+import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.RunConfig;
@@ -16,6 +18,7 @@ import io.github.tomichalleng.benchmark.format.RunResult;
 import io.github.tomichalleng.benchmark.format.Scenario;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -43,6 +46,8 @@ class AgentFlowTest {
     private int shutdowns;
     /** What the JVM's collectors report; nothing happens unless a test says otherwise. */
     private GcSource gc = () -> new GcSnapshot(0, 0, 0);
+    /** Probes measured after the GC one; none unless a test says otherwise. */
+    private final List<WindowProbe> moreProbes = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -69,7 +74,9 @@ class AgentFlowTest {
             TickSource ticks, WorldProbe world) {
         var scenario = new Scenario(name, workload, "quick", "worlds/idle", SEED, warmupSeconds, measurementSeconds, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        return new AgentFlow(config, ticks, gc, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
+        List<WindowProbe> probes = new ArrayList<>(List.of(new GcProbe(gc)));
+        probes.addAll(moreProbes);
+        return new AgentFlow(config, ticks, probes, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
     }
 
     /** The idle scenario never asks for chunks. */
@@ -289,6 +296,45 @@ class AgentFlowTest {
         flow("prepare", 10, 60, AgentFlowTest::neverRead).onServerBooted();
 
         assertNull(result().error());
+        assertEquals(1, shutdowns);
+    }
+
+    // ---------- window probes ----------
+
+    @Test
+    void everyProbeIsOpenedAndClosedOnTheWindow() throws Exception {
+        var first = new RecordingProbe("first", scheduler);
+        var second = new RecordingProbe("second", scheduler);
+        moreProbes.addAll(List.of(first, second));
+
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertNull(result.error());
+        for (RecordingProbe probe : List.of(first, second)) {
+            assertEquals(1, probe.opens);
+            assertEquals(BOOT + 2 * SECOND, probe.openedAtNanos);
+            assertEquals(BOOT + 2 * SECOND, probe.closedStartNanos);
+            assertEquals(BOOT + 5 * SECOND, probe.closedEndNanos);
+        }
+        assertEquals(7, metric(result, "first_value"));
+        assertEquals(7, metric(result, "second_value"));
+    }
+
+    @Test
+    void aFailingProbeProducesAnErrorNamingIt() throws Exception {
+        var threads = new RecordingProbe("threads", scheduler);
+        threads.failOnClose = new IllegalStateException("thread CPU time is not supported");
+        moreProbes.add(threads);
+
+        flow("measure", 2, 3, AgentFlowTest::ticks).onServerBooted();
+        scheduler.runAll();
+
+        RunResult result = result();
+        assertTrue(result.error().contains("could not measure threads")
+                && result.error().contains("thread CPU time is not supported"), result.error());
+        assertTrue(result.metrics().isEmpty());
         assertEquals(1, shutdowns);
     }
 

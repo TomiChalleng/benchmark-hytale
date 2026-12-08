@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkCoord;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkSet;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
+import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
 import io.github.tomichalleng.benchmark.agent.gc.GcSource;
+import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.format.Direction;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -67,6 +69,8 @@ class ChunksGenerationFlowTest {
     private TickSource ticks = ChunksGenerationFlowTest::ticks;
     /** What the JVM's collectors report; nothing happens unless a test says otherwise. */
     private GcSource gc = () -> new GcSnapshot(0, 0, 0);
+    /** Probes measured after the GC one; none unless a test says otherwise. */
+    private final List<WindowProbe> moreProbes = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -85,7 +89,9 @@ class ChunksGenerationFlowTest {
         var scenario = new Scenario("chunks-generation", "chunks-generation", "quick", "worlds/chunks-generation", SEED, warmupSeconds,
                 measurementSeconds, 3, 0.05, parameters, Map.of(), List.of(), null);
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
-        new AgentFlow(config, ticks, gc, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
+        List<WindowProbe> probes = new ArrayList<>(List.of(new GcProbe(gc)));
+        probes.addAll(moreProbes);
+        new AgentFlow(config, ticks, probes, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
                 .onServerBooted();
         scheduler.runAll();
     }
@@ -190,6 +196,20 @@ class ChunksGenerationFlowTest {
         assertEquals(250, metric(result, "gc_pause_total_ms").value(), 1e-9); // [boot + 15 s, boot + 17.5 s]
         assertEquals(25, metric(result, "gc_pauses").value(), 1e-9);
         assertEquals(1, metric(result, "gc_full_collections").value(), 1e-9);
+    }
+
+    @Test
+    void probesCoverTheMeasuredGenerationOnly() throws Exception {
+        var probe = new RecordingProbe("probe", scheduler);
+        moreProbes.add(probe);
+
+        boot("measure");
+
+        assertNull(result().error());
+        assertEquals(1, probe.opens);
+        assertEquals(BOOT + 15 * SECOND, probe.openedAtNanos);
+        assertEquals(BOOT + 15 * SECOND, probe.closedStartNanos);
+        assertEquals(BOOT + 17_500 * MILLISECOND, probe.closedEndNanos);
     }
 
     // ---------- what makes the result carry an error ----------
