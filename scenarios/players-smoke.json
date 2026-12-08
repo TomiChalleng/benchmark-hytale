@@ -1,0 +1,24 @@
+{
+  "name": "players-smoke",
+  "workload": "players-smoke",
+  "mode": "quick",
+  "referenceWorld": "worlds/players-smoke",
+  "seed": 20261207,
+  "warmupSeconds": 5,
+  "measurementSeconds": 20,
+  "runsPerSide": 3,
+  "relativeThreshold": 0.05,
+  "parameters": {
+    "players": 1,
+    "route": "line",
+    "mode": "fly",
+    "height": 40
+  },
+  "worldSettings": {
+    "IsGameTimePaused": true,
+    "ForcedWeather": "Zone1_Sunny",
+    "IsSpawningNPC": false
+  },
+  "judgedMetrics": [],
+  "calibration": null
+}

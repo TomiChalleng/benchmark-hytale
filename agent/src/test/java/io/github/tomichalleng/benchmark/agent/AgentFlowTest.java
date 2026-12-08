@@ -78,7 +78,8 @@ class AgentFlowTest {
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
         List<WindowProbe> probes = new ArrayList<>(List.of(new GcProbe(gc)));
         probes.addAll(moreProbes);
-        return new AgentFlow(config, ticks, probes, world, NO_CHUNKS, () -> shutdowns++, scheduler, "0.7.7");
+        return new AgentFlow(config, ticks, probes, world, NO_CHUNKS, new NoPlayerServer(), () -> shutdowns++, scheduler,
+                "0.7.7");
     }
 
     /** The idle scenario never asks for chunks. */

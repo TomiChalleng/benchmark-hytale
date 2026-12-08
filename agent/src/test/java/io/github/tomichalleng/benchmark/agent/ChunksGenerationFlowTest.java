@@ -93,7 +93,8 @@ class ChunksGenerationFlowTest {
         var config = new AgentConfig(new RunConfig(scenario, resultFile.toString(), mode));
         List<WindowProbe> probes = new ArrayList<>(List.of(new GcProbe(gc)));
         probes.addAll(moreProbes);
-        new AgentFlow(config, ticks, probes, () -> OptionalLong.of(SEED), world, () -> shutdowns++, scheduler, "0.7.7")
+        new AgentFlow(config, ticks, probes, () -> OptionalLong.of(SEED), world, new NoPlayerServer(), () -> shutdowns++,
+                scheduler, "0.7.7")
                 .onServerBooted();
         scheduler.runAll();
     }

@@ -9,6 +9,7 @@ import io.github.tomichalleng.benchmark.agent.gc.GcProbe;
 import io.github.tomichalleng.benchmark.agent.gc.JmxGcSource;
 import io.github.tomichalleng.benchmark.agent.memory.JmxMemorySource;
 import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
+import io.github.tomichalleng.benchmark.agent.players.HytalePlayerServer;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.agent.systems.SystemTimingsProbe;
 import io.github.tomichalleng.benchmark.agent.threads.JmxThreadCpu;
@@ -56,7 +57,7 @@ public final class AgentPlugin extends JavaPlugin {
                 new ThreadCpuProbe(new JmxThreadCpu(), scheduler),
                 new MemoryProbe(new JmxMemorySource()));
         AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), probes, new HytaleWorldProbe(),
-                new HytaleChunkWorld(), this::stopServer, scheduler, version);
+                new HytaleChunkWorld(), new HytalePlayerServer(), this::stopServer, scheduler, version);
         getEventRegistry().register(BootEvent.class, event -> flow.onServerBooted());
     }
 

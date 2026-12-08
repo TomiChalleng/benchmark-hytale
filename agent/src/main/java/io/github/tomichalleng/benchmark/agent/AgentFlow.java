@@ -3,6 +3,9 @@ package io.github.tomichalleng.benchmark.agent;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunkWorld;
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
 import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
+import io.github.tomichalleng.benchmark.agent.players.FakePlayers;
+import io.github.tomichalleng.benchmark.agent.players.PlayerServer;
+import io.github.tomichalleng.benchmark.agent.players.PlayerSpec;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.agent.probe.WindowReading;
 import io.github.tomichalleng.benchmark.format.Metric;
@@ -16,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -25,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * boot ── warm-up ──▶ window start ── measurement ──▶ window end: read ticks, write result.json, shut down
  * </pre>
  * {@code chunks-generation}: see {@link ChunksGenerationScenario}; the window is the measured generation.
+ * {@code players-smoke}: the fake players join, then as {@code idle}; they leave once the window is read.
  * Before anything else, it checks that the server loaded the scenario's world.
  * Whatever happens, the server is shut down at the end. If something goes wrong,
  * {@code result.json} carries the error, so the orchestrator can show it.
@@ -37,13 +42,16 @@ public final class AgentFlow {
     static final double TICK_BUDGET_MS = 33;
 
     /** The workloads this agent can run (a scenario's {@code workload} field). */
-    static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation");
+    static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation", "players-smoke");
+    /** How long the fake players may take to leave once the window is read. */
+    static final Duration LEAVE_LIMIT = Duration.ofSeconds(20);
 
     private final AgentConfig config;
     private final TickSource ticks;
     private final List<WindowProbe> probes;
     private final WorldProbe world;
     private final ChunkWorld chunks;
+    private final PlayerServer players;
     private final Runnable shutdown;
     private final Scheduler scheduler;
     private final String hytaleVersion;
@@ -55,17 +63,19 @@ public final class AgentFlow {
      * @param probes        what is measured over the window besides the ticks, in report order
      * @param world         what the server loaded
      * @param chunks        the world's chunks, for {@code chunks-generation}
+     * @param players       where fake players join, for the workloads that have them
      * @param shutdown      shuts the server down
      * @param scheduler     the clock and the timer
      * @param hytaleVersion the server version, written into the result
      */
     public AgentFlow(AgentConfig config, TickSource ticks, List<WindowProbe> probes, WorldProbe world, ChunkWorld chunks,
-            Runnable shutdown, Scheduler scheduler, String hytaleVersion) {
+            PlayerServer players, Runnable shutdown, Scheduler scheduler, String hytaleVersion) {
         this.config = config;
         this.ticks = ticks;
         this.probes = List.copyOf(probes);
         this.world = world;
         this.chunks = chunks;
+        this.players = players;
         this.shutdown = shutdown;
         this.scheduler = scheduler;
         this.hytaleVersion = hytaleVersion;
@@ -101,6 +111,7 @@ public final class AgentFlow {
         switch (scenario.workload()) {
             case "idle" -> startIdle(scenario);
             case "chunks-generation" -> startChunksGeneration(scenario, bootNanos);
+            case "players-smoke" -> startPlayersSmoke(scenario);
             default -> finish(List.of(), 0, "unknown workload '" + scenario.workload() + "' in scenario '"
                     + scenario.name() + "': the agent knows " + String.join(", ", KNOWN_WORKLOADS));
         }
@@ -162,6 +173,89 @@ public final class AgentFlow {
     }
 
     /**
+     * {@code players-smoke} (plan 2 design, 5.12): the fake players join, then a warm-up and a fixed
+     * window. The run fails if a player fails or no packet reaches them in the window: the server's
+     * protocol may have changed.
+     */
+    private void startPlayersSmoke(Scenario scenario) {
+        PlayerSpec spec;
+        try {
+            spec = PlayerSpec.from(scenario.parameters());
+        } catch (IllegalArgumentException e) {
+            finish(List.of(), 0, "invalid players-smoke parameters: " + e.getMessage());
+            return;
+        }
+        var fakePlayers = new FakePlayers(players, scheduler);
+        fakePlayers.join(spec, new FakePlayers.JoinListener() {
+            @Override
+            public void joined(long joinNanos) {
+                scheduler.after(Duration.ofSeconds(scenario.warmupSeconds()),
+                        () -> measurePlayersSmoke(scenario, fakePlayers, joinNanos));
+            }
+
+            @Override
+            public void failed(String error) {
+                finish(List.of(), 0, error);
+            }
+        });
+    }
+
+    private void measurePlayersSmoke(Scenario scenario, FakePlayers fakePlayers, long joinNanos) {
+        long start = scheduler.nowNanos();
+        List<WindowReading> readings = openProbes();
+        if (readings == null) {
+            return;
+        }
+        long packetsAtStart = fakePlayers.packetsReceived();
+        scheduler.after(Duration.ofSeconds(scenario.measurementSeconds()), () -> {
+            long end = scheduler.nowNanos();
+            double seconds = (end - start) / 1e9;
+            Optional<String> failure = fakePlayers.failure();
+            if (failure.isPresent()) {
+                finish(List.of(), seconds, failure.get());
+                return;
+            }
+            long packets = fakePlayers.packetsReceived() - packetsAtStart;
+            if (packets <= 0) {
+                finish(List.of(), seconds, "the fake players received no packets in the window:"
+                        + " the server's protocol may have changed");
+                return;
+            }
+            WindowResult window = readWindow(start, end, readings, PlayersSmoke.metrics(joinNanos, packets), true,
+                    Map.of());
+            if (window.error() != null) {
+                finish(List.of(), seconds, window.error());
+                return;
+            }
+            leaveThenFinish(fakePlayers, window, seconds);
+        });
+    }
+
+    /** The players leave, so leaving is not measured; then the result is written and the server shut down. */
+    private void leaveThenFinish(FakePlayers fakePlayers, WindowResult window, double seconds) {
+        var done = new AtomicBoolean();
+        scheduler.after(LEAVE_LIMIT, () -> {
+            if (done.compareAndSet(false, true)) {
+                finish(window.metrics(), withNote(window.notes(), "the fake players did not all leave within "
+                        + LEAVE_LIMIT.toSeconds() + " s"), seconds, null);
+            }
+        });
+        fakePlayers.leave().whenComplete((ignored, error) -> {
+            if (done.compareAndSet(false, true)) {
+                List<String> notes = error == null ? window.notes()
+                        : withNote(window.notes(), "the fake players could not leave: " + error);
+                finish(window.metrics(), notes, seconds, null);
+            }
+        });
+    }
+
+    private static List<String> withNote(List<String> notes, String note) {
+        List<String> all = new ArrayList<>(notes);
+        all.add(note);
+        return all;
+    }
+
+    /**
      * @return what is wrong with the loaded world, or {@code null} if it is the scenario's.
      *         The server does not stop when it cannot load a world or read its config.json:
      *         it boots without the world, or with a random seed.
@@ -182,21 +276,39 @@ public final class AgentFlow {
         }
     }
 
+    /** What a window measured, or why it could not be measured. */
+    private record WindowResult(List<Metric> metrics, List<String> notes, String error) {
+
+        static WindowResult failed(String error) {
+            return new WindowResult(List.of(), List.of(), error);
+        }
+    }
+
+    /** Ends a measured window ({@link #readWindow}) and writes the result. */
+    private void finishWindow(long startNanos, long endNanos, List<WindowReading> readings,
+            List<Metric> scenarioMetrics, boolean keepTicksMeasured, Map<String, Long> workUnits) {
+        WindowResult window = readWindow(startNanos, endNanos, readings, scenarioMetrics, keepTicksMeasured, workUnits);
+        double seconds = (endNanos - startNanos) / 1e9;
+        if (window.error() != null) {
+            finish(List.of(), seconds, window.error());
+        } else {
+            finish(window.metrics(), window.notes(), seconds, null);
+        }
+    }
+
     /**
-     * Ends a measured window: the scenario's own metrics, then the {@code Tick} metrics of
+     * Reads a measured window: the scenario's own metrics, then the {@code Tick} metrics of
      * [start, end], then every probe's.
      *
      * @param keepTicksMeasured whether {@code ticks_measured} is reported (only for fixed windows)
      * @param workUnits         the units of work the scenario did in the window, besides ticks, for
      *                          the allocation per unit ({@code alloc_kb_per_chunk})
      */
-    private void finishWindow(long startNanos, long endNanos, List<WindowReading> readings,
+    private WindowResult readWindow(long startNanos, long endNanos, List<WindowReading> readings,
             List<Metric> scenarioMetrics, boolean keepTicksMeasured, Map<String, Long> workUnits) {
-        double seconds = (endNanos - startNanos) / 1e9;
         TickReading reading = readTicks(startNanos, endNanos);
         if (reading.error() != null) {
-            finish(List.of(), seconds, reading.error());
-            return;
+            return WindowResult.failed(reading.error());
         }
         List<Metric> metrics = new ArrayList<>(scenarioMetrics);
         reading.metrics().stream()
@@ -208,15 +320,14 @@ public final class AgentFlow {
                 metrics.addAll(readings.get(i).close(startNanos, endNanos));
                 notes.addAll(readings.get(i).notes());
             } catch (RuntimeException e) {
-                finish(List.of(), seconds, probeError(probes.get(i), e));
-                return;
+                return WindowResult.failed(probeError(probes.get(i), e));
             }
         }
         long ticks = reading.metrics().stream().filter(m -> m.name().equals("ticks_measured"))
                 .mapToLong(m -> (long) m.value()).findFirst().orElse(0);
         MemoryProbe.perUnit(metrics, "tick", ticks).ifPresent(metrics::add);
         workUnits.forEach((unit, count) -> MemoryProbe.perUnit(metrics, unit, count).ifPresent(metrics::add));
-        finish(metrics, notes, seconds, null);
+        return new WindowResult(metrics, notes, null);
     }
 
     /** Opens every probe, in order; {@code null} if one failed, after writing the error. */

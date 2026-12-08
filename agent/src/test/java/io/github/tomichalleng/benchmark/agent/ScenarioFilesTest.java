@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.tomichalleng.benchmark.agent.chunks.ChunksGenerationParameters;
 import io.github.tomichalleng.benchmark.agent.gc.GcSnapshot;
+import io.github.tomichalleng.benchmark.agent.players.PlayerSpec;
 import io.github.tomichalleng.benchmark.format.JsonFormat;
 import io.github.tomichalleng.benchmark.format.Metric;
 import io.github.tomichalleng.benchmark.format.Scenario;
@@ -99,6 +100,22 @@ class ScenarioFilesTest {
     }
 
     @Test
+    void playersSmokeScenarioIsValid() throws Exception {
+        // A check that the fake player still works with a server version, not a comparison (plan 2 design, 5.12).
+        Scenario smoke = read(scenarios().resolve("players-smoke.json"));
+        Scenario idle = read(scenarios().resolve("idle.json"));
+
+        assertEquals(new PlayerSpec(1, "line", "fly", 40), PlayerSpec.from(smoke.parameters()));
+        assertEquals("players-smoke", smoke.workload());
+        assertEquals("quick", smoke.mode());
+        assertEquals("worlds/players-smoke", smoke.referenceWorld());
+        assertEquals(20, smoke.measurementSeconds());
+        assertEquals(idle.worldSettings(), smoke.worldSettings(), "the same world settings as idle (decision 0004)");
+        assertEquals(List.of(), smoke.judgedMetrics());
+        assertNull(smoke.calibration());
+    }
+
+    @Test
     void chunksGenerationAllOnDiffersOnlyInItsWorldAndSettings() throws Exception {
         // Decision 0004: measures what the world settings remove. Everything else must stay the same.
         Scenario chunks = read(scenarios().resolve("chunks-generation.json"));
@@ -141,6 +158,8 @@ class ScenarioFilesTest {
                 ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
                         .map(Metric::name).forEach(reported::add);
             }
+            case "players-smoke" -> PlayersSmoke.metrics(1_000_000L, 1).stream()
+                    .map(Metric::name).forEach(reported::add);
             default -> throw new AssertionError("no metric list for workload " + workload);
         }
         return reported;
