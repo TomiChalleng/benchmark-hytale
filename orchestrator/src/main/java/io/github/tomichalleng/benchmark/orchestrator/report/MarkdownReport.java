@@ -9,6 +9,7 @@ import io.github.tomichalleng.benchmark.orchestrator.statistics.MetricComparison
 import io.github.tomichalleng.benchmark.orchestrator.statistics.RunRecord;
 import io.github.tomichalleng.benchmark.orchestrator.statistics.Verdict;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,10 @@ import java.util.TreeMap;
  * {@link Locale#ROOT}, so the report is the same on every machine, whatever its language.
  */
 public final class MarkdownReport {
+
+    /** The group of per-system timings: dozens of metrics, so only the most expensive are shown. */
+    static final String SYSTEMS_GROUP = "Systems";
+    static final int SHOWN_SYSTEMS = 10;
 
     /** Written wherever a value is not available. */
     private static final String DASH = "—";
@@ -78,11 +83,20 @@ public final class MarkdownReport {
     private static void appendSummary(StringBuilder out, List<MetricComparison> metrics) {
         startSection(out, "Summary");
         for (Verdict verdict : SUMMARY_ORDER) {
-            List<String> names = metrics.stream().filter(m -> m.verdict() == verdict).map(MetricComparison::name).toList();
-            if (!names.isEmpty()) {
-                out.append("- **").append(capitalize(verdict.text())).append(":** ")
-                        .append(String.join(", ", names)).append('\n');
+            List<MetricComparison> withVerdict = metrics.stream().filter(m -> m.verdict() == verdict).toList();
+            // Systems that are not judged are counted, not named: there are dozens of them.
+            List<String> names = withVerdict.stream()
+                    .filter(m -> verdict != Verdict.NOT_JUDGED || !m.group().equals(SYSTEMS_GROUP))
+                    .map(MetricComparison::name).toList();
+            long systems = withVerdict.size() - names.size();
+            if (withVerdict.isEmpty()) {
+                continue;
             }
+            out.append("- **").append(capitalize(verdict.text())).append(":** ").append(String.join(", ", names));
+            if (systems > 0) {
+                out.append(names.isEmpty() ? "" : " and ").append(systems).append(" systems");
+            }
+            out.append('\n');
         }
     }
 
@@ -96,11 +110,34 @@ public final class MarkdownReport {
             startSection(out, group.getKey());
             out.append("| Metric | Unit | Median A | Median B | Difference | 95 % CI | Verdict | Detectable from |\n");
             out.append("|---|---|---|---|---|---|---|---|\n");
-            for (MetricComparison m : group.getValue()) {
+            List<MetricComparison> rows = group.getKey().equals(SYSTEMS_GROUP)
+                    ? mostExpensive(group.getValue())
+                    : group.getValue();
+            for (MetricComparison m : rows) {
                 row(out, m.name(), m.unit(), number(m.medianA()), number(m.medianB()),
                         difference(m), interval(m.interval()), m.verdict().text(), detectable(m.detectableEffect()));
             }
+            int leftOut = group.getValue().size() - rows.size();
+            if (leftOut > 0) {
+                out.append('\n').append(leftOut)
+                        .append(" cheaper systems are left out here; every run's result.json has them all.\n");
+            }
         }
+    }
+
+    /** The {@value #SHOWN_SYSTEMS} systems with the largest median on either side, most expensive first. */
+    private static List<MetricComparison> mostExpensive(List<MetricComparison> systems) {
+        return systems.stream()
+                .sorted(Comparator.comparingDouble(MarkdownReport::largerMedian).reversed()
+                        .thenComparing(MetricComparison::name))
+                .limit(SHOWN_SYSTEMS)
+                .toList();
+    }
+
+    private static double largerMedian(MetricComparison m) {
+        double a = m.medianA() == null ? Double.NEGATIVE_INFINITY : m.medianA();
+        double b = m.medianB() == null ? Double.NEGATIVE_INFINITY : m.medianB();
+        return Math.max(a, b);
     }
 
     /** Each distinct note once, with the runs that have it, or "(all runs)"; nothing if there are none. */

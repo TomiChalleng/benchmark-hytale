@@ -111,6 +111,34 @@ class MarkdownReportTest {
         assertFalse(withoutWarnings.contains("## Warnings"));
     }
 
+    /** Twelve systems, not judged; system_S1_ms costs 1 ms in A, ..., system_S12_ms 12 ms. */
+    private static List<MetricComparison> withTwelveSystems() {
+        List<MetricComparison> all = new java.util.ArrayList<>(METRICS);
+        for (int i = 1; i <= 12; i++) {
+            all.add(new MetricComparison("system_S" + i + "_ms", "Systems", "ms", LOWER_IS_BETTER,
+                    (double) i, i + 0.5, new Interval(0.5, 0.1, 0.9), Verdict.NOT_JUDGED, null));
+        }
+        return all;
+    }
+
+    @Test
+    void onlyTheTenMostExpensiveSystemsAreShown() {
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, withTwelveSystems(), RUNS, PARAMETERS);
+        String systems = report.substring(report.indexOf("## Systems"));
+        assertTrue(systems.indexOf("| system_S12_ms |") < systems.indexOf("| system_S11_ms |"), systems);
+        assertTrue(systems.contains("| system_S3_ms |"), systems);
+        assertFalse(systems.contains("| system_S2_ms |"), systems);
+        assertFalse(systems.contains("| system_S1_ms |"), systems);
+        assertTrue(systems.contains("2 cheaper systems are left out here; every run's result.json has them all."),
+                systems);
+    }
+
+    @Test
+    void theSummaryCountsTheSystemsInsteadOfNamingThem() {
+        String report = MarkdownReport.generate(SCENARIO, CONFIGURATIONS, withTwelveSystems(), RUNS, PARAMETERS);
+        assertTrue(report.contains("- **Not judged:** tick_max_ms and 12 systems\n"), report);
+    }
+
     @Test
     void notesAppearOnlyWhenThereAreSome() {
         List<RunRecord> quietRuns = List.of(run("A", 1, GOOD), run("B", 1, GOOD));
