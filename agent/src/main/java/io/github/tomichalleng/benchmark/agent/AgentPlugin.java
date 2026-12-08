@@ -11,6 +11,7 @@ import io.github.tomichalleng.benchmark.agent.memory.JmxMemorySource;
 import io.github.tomichalleng.benchmark.agent.memory.MemoryProbe;
 import io.github.tomichalleng.benchmark.agent.players.HytalePlayerServer;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
+import io.github.tomichalleng.benchmark.agent.systems.JmxGcPauses;
 import io.github.tomichalleng.benchmark.agent.systems.SystemTimingsProbe;
 import io.github.tomichalleng.benchmark.agent.threads.JmxThreadCpu;
 import io.github.tomichalleng.benchmark.agent.threads.ThreadCpuProbe;
@@ -53,7 +54,7 @@ public final class AgentPlugin extends JavaPlugin {
         // The probes, in the order their metrics appear in the result.
         List<WindowProbe> probes = List.of(
                 new GcProbe(new JmxGcSource()),
-                new SystemTimingsProbe(new HytaleSystemTimings()),
+                new SystemTimingsProbe(new HytaleSystemTimings(), new JmxGcPauses()),
                 new ThreadCpuProbe(new JmxThreadCpu(), scheduler),
                 new MemoryProbe(new JmxMemorySource()));
         AgentFlow flow = new AgentFlow(config.get(), new HytaleTickSource(), probes, new HytaleWorldProbe(),

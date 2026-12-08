@@ -56,7 +56,7 @@ A `ChannelConnection` of our own that plays the client's side of the protocol, j
 
 A fixed table maps the server's systems (by class name, from `Store.getSystemMetrics()` of the entity store and the chunk store, matched with `getRegistry().getData().getSystem(i)`) to a few groups: AI, physics, chunks, network, entities, other. Each group's time over the window is a metric. The most expensive individual systems are shown as `not judged`, for reading. Systems that match no entry fall into "other", and the report lists them so the table can be kept up to date. Rejected: every system judged (dozens of metrics would multiply false verdicts, as Mozilla found) and groups only (the developer loses the system that moved).
 
-Some NPC systems split their work across worker threads (`EntityTickingSystem.maybeUseParallel`), so a system's time is the world thread's time inside it, including the wait for its workers; the `Threads` group (5.4) shows the workers.
+Some NPC systems split their work across worker threads (`EntityTickingSystem.maybeUseParallel`), so a system's time is the world thread's time inside it, including the wait for its workers; the `Threads` group (5.4) shows the workers. The part of each stop-the-world pause of the garbage collector that falls inside a system's tick is taken out of its time (decision 0010).
 
 ### 5.4 Threads group (proposal, accepted; corrected after `hytale-performance-tools.md`)
 

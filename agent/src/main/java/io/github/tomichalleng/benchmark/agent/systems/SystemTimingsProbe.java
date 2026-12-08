@@ -1,7 +1,6 @@
 package io.github.tomichalleng.benchmark.agent.systems;
 
 import io.github.tomichalleng.benchmark.agent.TickSamples;
-import io.github.tomichalleng.benchmark.agent.TickWindow;
 import io.github.tomichalleng.benchmark.agent.probe.WindowProbe;
 import io.github.tomichalleng.benchmark.agent.probe.WindowReading;
 import io.github.tomichalleng.benchmark.format.Direction;
@@ -21,13 +20,23 @@ import java.util.TreeSet;
  * {@code Systems}: {@code system_<Name>_ms} for every ticking system, never judged; the report
  * shows the ten most expensive. A system's time is the world thread's time inside it, including
  * any wait for its worker threads.
+ *
+ * <p>A stop-the-world pause of the garbage collector stops the world thread wherever it is, so it
+ * would land in the time of whichever system was running: one pause of about 100 ms can double a
+ * small group's time in one run. The part of each pause that falls inside a system's tick is taken
+ * out of that system's time; the collector's cost stays measured in the {@code GC} group, and
+ * {@code gc_pause_in_systems_ms} says how much was taken out. Until the calibration of
+ * {@code chunks-loading} compares their noise, each group is also reported with the pauses
+ * ({@code subsystem_<group>_with_gc_ms}).
  */
 public final class SystemTimingsProbe implements WindowProbe {
 
     private final SystemTimings source;
+    private final GcPauses pauses;
 
-    public SystemTimingsProbe(SystemTimings source) {
+    public SystemTimingsProbe(SystemTimings source, GcPauses pauses) {
         this.source = source;
+        this.pauses = pauses;
     }
 
     @Override
@@ -48,7 +57,7 @@ public final class SystemTimingsProbe implements WindowProbe {
 
             @Override
             public List<Metric> close(long startNanos, long endNanos) {
-                return measure(source.read(), startNanos, endNanos, notes);
+                return measure(source.read(), pauses.recent(), startNanos, endNanos, notes);
             }
 
             @Override
@@ -58,21 +67,37 @@ public final class SystemTimingsProbe implements WindowProbe {
         };
     }
 
-    private static List<Metric> measure(Map<String, TickSamples> systems, long startNanos, long endNanos,
-            List<String> notes) {
+    private static List<Metric> measure(Map<String, TickSamples> systems, List<Pause> pauses, long startNanos,
+            long endNanos, List<String> notes) {
         Map<String, Double> byGroup = new LinkedHashMap<>();
-        SubsystemGroups.GROUPS.forEach(group -> byGroup.put(group, 0.0));
+        Map<String, Double> byGroupWithGc = new LinkedHashMap<>();
+        SubsystemGroups.GROUPS.forEach(group -> {
+            byGroup.put(group, 0.0);
+            byGroupWithGc.put(group, 0.0);
+        });
         // TreeMap: the systems in name order, so every run lists them the same way.
         Map<String, Double> bySystem = new TreeMap<>();
         TreeSet<String> unknown = new TreeSet<>();
+        long pausedNanos = 0;
         for (Map.Entry<String, TickSamples> system : systems.entrySet()) {
-            double millis = 0;
-            for (long duration : TickWindow.select(system.getValue(), startNanos, endNanos)) {
-                millis += duration / 1e6;
+            long nanos = 0;
+            long withGcNanos = 0;
+            long[] ends = system.getValue().timestampsNanos();
+            long[] durations = system.getValue().durationsNanos();
+            for (int i = 0; i < ends.length; i++) {
+                if (ends[i] < startNanos || ends[i] > endNanos) {
+                    continue; // the same ticks as TickWindow.select: those that ended inside the window
+                }
+                long paused = pausedNanos(pauses, ends[i] - durations[i], ends[i]);
+                withGcNanos += durations[i];
+                nanos += durations[i] - paused;
+                pausedNanos += paused;
             }
             String className = system.getKey();
-            byGroup.merge(SubsystemGroups.groupOf(className), millis, Double::sum);
-            bySystem.put(className, millis);
+            String group = SubsystemGroups.groupOf(className);
+            byGroup.merge(group, nanos / 1e6, Double::sum);
+            byGroupWithGc.merge(group, withGcNanos / 1e6, Double::sum);
+            bySystem.put(className, nanos / 1e6);
             if (!SubsystemGroups.isKnown(className)) {
                 unknown.add(className);
             }
@@ -81,6 +106,10 @@ public final class SystemTimingsProbe implements WindowProbe {
         List<Metric> metrics = new ArrayList<>();
         byGroup.forEach((group, millis) -> metrics.add(
                 new Metric("subsystem_" + group + "_ms", "Subsystems", "ms", Direction.LOWER_IS_BETTER, millis)));
+        metrics.add(new Metric("gc_pause_in_systems_ms", "Subsystems", "ms", Direction.LOWER_IS_BETTER,
+                pausedNanos / 1e6));
+        byGroupWithGc.forEach((group, millis) -> metrics.add(new Metric("subsystem_" + group + "_with_gc_ms",
+                "Subsystems", "ms", Direction.LOWER_IS_BETTER, millis)));
         Map<String, String> names = metricNames(bySystem.keySet());
         bySystem.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey((x, y) -> names.get(x).compareTo(names.get(y))))
@@ -90,6 +119,15 @@ public final class SystemTimingsProbe implements WindowProbe {
             notes.add("unclassified systems: " + String.join(", ", unknown));
         }
         return metrics;
+    }
+
+    /** How much of {@code [fromNanos, toNanos]} the pauses cover; at most its length, as pauses never overlap. */
+    private static long pausedNanos(List<Pause> pauses, long fromNanos, long toNanos) {
+        long paused = 0;
+        for (Pause pause : pauses) {
+            paused += pause.overlapNanos(fromNanos, toNanos);
+        }
+        return Math.min(paused, toNanos - fromNanos);
     }
 
     /**

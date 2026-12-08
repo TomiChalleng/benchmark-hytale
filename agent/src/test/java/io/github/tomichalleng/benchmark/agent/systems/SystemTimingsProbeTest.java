@@ -7,6 +7,7 @@ import io.github.tomichalleng.benchmark.agent.TickSamples;
 import io.github.tomichalleng.benchmark.agent.probe.WindowReading;
 import io.github.tomichalleng.benchmark.format.Direction;
 import io.github.tomichalleng.benchmark.format.Metric;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,8 @@ class SystemTimingsProbeTest {
     private static final String TRACKER = "com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems$SendPackets";
 
     private final Map<String, TickSamples> systems = new LinkedHashMap<>();
+    /** The garbage collector's stop-the-world pauses; none unless a test says otherwise. */
+    private final List<Pause> pauses = new ArrayList<>();
 
     /** One sample every 100 ms from 0 to 1 s; each lasts {@code ms} milliseconds. */
     private static TickSamples steady(long ms) {
@@ -33,7 +36,7 @@ class SystemTimingsProbeTest {
     }
 
     private WindowReading closed(long startNanos, long endNanos, List<Metric> out) {
-        WindowReading reading = new SystemTimingsProbe(() -> systems).open();
+        WindowReading reading = new SystemTimingsProbe(() -> systems, () -> pauses).open();
         out.addAll(reading.close(startNanos, endNanos));
         return reading;
     }
@@ -114,5 +117,98 @@ class SystemTimingsProbeTest {
         systems.put(NPC, steady(1));
         var metrics = new java.util.ArrayList<Metric>();
         assertTrue(closed(0, 1_000 * MS, metrics).notes().isEmpty());
+    }
+
+    // ---------- stop-the-world pauses are taken out of the systems they fell into ----------
+
+    /** One sample per {@code {end ms, duration ms}}: the system ran from end - duration to end. */
+    private static TickSamples samples(long[]... endAndDuration) {
+        long[] times = new long[endAndDuration.length];
+        long[] durations = new long[endAndDuration.length];
+        for (int i = 0; i < endAndDuration.length; i++) {
+            times[i] = endAndDuration[i][0] * MS;
+            durations[i] = endAndDuration[i][1] * MS;
+        }
+        return new TickSamples(times, durations);
+    }
+
+    private static Pause pause(long startMs, long endMs) {
+        return new Pause(startMs * MS, endMs * MS);
+    }
+
+    @Test
+    void aPauseInsideASystemIsTakenOutOfItsTime() {
+        // A collection stopped every thread while SteeringSystem ran: its 50 ms include 30 ms of pause.
+        systems.put(NPC, samples(new long[] {300, 50}, new long[] {400, 50}));
+        pauses.add(pause(260, 290));
+        var metrics = new ArrayList<Metric>();
+        closed(0, 1_000 * MS, metrics);
+
+        assertEquals(70, value(metrics, "subsystem_ai_ms"), 1e-9);
+        assertEquals(70, value(metrics, "system_SteeringSystem_ms"), 1e-9);
+        assertEquals(30, value(metrics, "gc_pause_in_systems_ms"), 1e-9);
+    }
+
+    @Test
+    void onlyThePartOfAPauseInsideASystemIsTakenOut() {
+        systems.put(NPC, samples(new long[] {300, 50})); // ran from 250 to 300 ms
+        pauses.add(pause(240, 260));
+        var metrics = new ArrayList<Metric>();
+        closed(0, 1_000 * MS, metrics);
+
+        assertEquals(40, value(metrics, "subsystem_ai_ms"), 1e-9);
+        assertEquals(10, value(metrics, "gc_pause_in_systems_ms"), 1e-9);
+    }
+
+    @Test
+    void aPauseOverTwoSystemsIsSplitBetweenThem() {
+        systems.put(NPC, samples(new long[] {270, 20}));   // 250 to 270 ms
+        systems.put(ITEMS, samples(new long[] {300, 30})); // 270 to 300 ms
+        pauses.add(pause(260, 280));
+        var metrics = new ArrayList<Metric>();
+        closed(0, 1_000 * MS, metrics);
+
+        assertEquals(10, value(metrics, "subsystem_ai_ms"), 1e-9);
+        assertEquals(20, value(metrics, "subsystem_entities_ms"), 1e-9);
+        assertEquals(20, value(metrics, "gc_pause_in_systems_ms"), 1e-9);
+    }
+
+    @Test
+    void aPauseOutsideEverySystemTakesNothing() {
+        // Between ticks, or inside a task the world thread runs outside the systems.
+        systems.put(NPC, samples(new long[] {300, 50}));
+        pauses.add(pause(200, 240));
+        var metrics = new ArrayList<Metric>();
+        closed(0, 1_000 * MS, metrics);
+
+        assertEquals(50, value(metrics, "subsystem_ai_ms"), 1e-9);
+        assertEquals(0, value(metrics, "gc_pause_in_systems_ms"), 1e-9);
+    }
+
+    @Test
+    void aPauseOfASampleOutsideTheWindowIsNotCounted() {
+        // The sample that ends at 100 ms is outside [200, 1000] ms, and so is its pause.
+        systems.put(NPC, samples(new long[] {100, 50}, new long[] {300, 50}));
+        pauses.add(pause(60, 90));
+        var metrics = new ArrayList<Metric>();
+        closed(200 * MS, 1_000 * MS, metrics);
+
+        assertEquals(50, value(metrics, "subsystem_ai_ms"), 1e-9);
+        assertEquals(0, value(metrics, "gc_pause_in_systems_ms"), 1e-9);
+    }
+
+    @Test
+    void theGroupTimesWithThePausesAreAlsoReportedUntilTheCalibrationComparesThem() {
+        // Temporary: chunks-loading's sizing runs compare the noise of both, for its calibration note.
+        systems.put(NPC, samples(new long[] {300, 50}));
+        pauses.add(pause(260, 290));
+        var metrics = new ArrayList<Metric>();
+        closed(0, 1_000 * MS, metrics);
+
+        assertEquals(50, value(metrics, "subsystem_ai_with_gc_ms"), 1e-9);
+        for (String group : SubsystemGroups.GROUPS) {
+            assertEquals("Subsystems", metrics.stream().filter(m -> m.name().equals("subsystem_" + group + "_with_gc_ms"))
+                    .findFirst().orElseThrow().group());
+        }
     }
 }
