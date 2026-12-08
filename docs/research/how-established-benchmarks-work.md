@@ -95,7 +95,7 @@ Updated at the end of plan 1; the table first written for the user's decision sh
 | `performance` governor | LLVM [14] | **Warns** | Decision of 2026-12-07: warn only. |
 | Files on tmpfs | LLVM [14], C2ME [7] | **Done** | Decision 0005. |
 | Turbo Boost off / fixed frequency | LLVM, pyperf, Intel, Google [14][15][16][19] | **Done** | Machine guide step 3; recorded in the report, with a warning when it is on (note 0007). |
-| Throttling: detect, cool down, retry | AndroidX [32], ChromeOS [35] | **Detects and warns** | No cool-down, no retry. Without throttle counters and with Turbo Boost off it cannot detect it, and warns that it did not check. |
+| Throttling: detect, cool down, retry | AndroidX [32], ChromeOS [35] | **Detects and warns** | No cool-down, no retry. Without throttle counters, and with Turbo Boost off or no readable frequency, it cannot detect it, and warns that it did not check. |
 | Reserve CPUs for the benchmark | pyperf [15], LLVM [14] | Not done | Hard for a server that uses all cores. |
 | Enough memory, no out-of-memory artefacts | C2ME [7], Meterstick (4 GB) [6] | **Done** | Decision 0006 (8 GB). |
 | Check that the work was done | Raasveldt [34] | **Done** | The server's generated-chunk counter must grow by exactly (2r+1)². |

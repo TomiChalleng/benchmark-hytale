@@ -23,6 +23,9 @@ public final class MachineSampler implements AutoCloseable {
     // Written by the background thread and read by the caller: every access is synchronized on "this".
     private final List<Double> frequencies = new ArrayList<>();
     private final List<Double> temperatures = new ArrayList<>();
+    private int samples;
+    private int failedSamples;
+    private RuntimeException firstFailure;
 
     private MachineSampler(MachineReader reader) {
         this.reader = reader;
@@ -42,10 +45,28 @@ public final class MachineSampler implements AutoCloseable {
         return sampler;
     }
 
+    /**
+     * One sample. The reader already turns read and parse errors into empty values; anything else
+     * is caught and counted, because an exception would silently cancel every later sample.
+     */
     private void sample() {
-        OptionalDouble frequency = reader.meanFrequencyMhz();
-        OptionalDouble temperature = reader.temperatureC();
+        OptionalDouble frequency;
+        OptionalDouble temperature;
+        try {
+            frequency = reader.meanFrequencyMhz();
+            temperature = reader.temperatureC();
+        } catch (RuntimeException e) {
+            synchronized (this) {
+                samples++;
+                failedSamples++;
+                if (firstFailure == null) {
+                    firstFailure = e;
+                }
+            }
+            return;
+        }
         synchronized (this) {
+            samples++;
             frequency.ifPresent(frequencies::add);
             temperature.ifPresent(temperatures::add);
         }
@@ -56,9 +77,15 @@ public final class MachineSampler implements AutoCloseable {
         close();
         List<Double> frequencySamples;
         List<Double> temperatureSamples;
+        String samplingFailure = null;
         synchronized (this) {
             frequencySamples = List.copyOf(frequencies);
             temperatureSamples = List.copyOf(temperatures);
+            if (failedSamples > 0) {
+                samplingFailure = "machine sampling failed in " + failedSamples + " of " + samples
+                        + " samples (first error: " + firstFailure + "); the mean frequency, the highest"
+                        + " temperature and the throttling check may be incomplete";
+            }
         }
         OptionalDouble meanFrequency = frequencySamples.stream().mapToDouble(Double::doubleValue).average();
         OptionalDouble maxTemperature = temperatureSamples.stream().mapToDouble(Double::doubleValue).max();
@@ -70,6 +97,11 @@ public final class MachineSampler implements AutoCloseable {
         OptionalLong throttled = throttleAtStart.isPresent() && throttleAtEnd.isPresent()
                 ? OptionalLong.of(throttleAtEnd.getAsLong() - throttleAtStart.getAsLong())
                 : OptionalLong.empty();
+        List<String> warnings = new ArrayList<>(
+                NoiseWarnings.evaluate(onAcPower, governor, turboBoost, frequencySamples, base, throttled));
+        if (samplingFailure != null) {
+            warnings.add(samplingFailure);
+        }
         return new MachineConditions(
                 reader.cpuModel().orElse(null),
                 governor.orElse(null),
@@ -78,7 +110,7 @@ public final class MachineSampler implements AutoCloseable {
                 boxed(base),
                 boxed(maxTemperature),
                 onAcPower.orElse(null),
-                NoiseWarnings.evaluate(onAcPower, governor, turboBoost, frequencySamples, base, throttled));
+                warnings);
     }
 
     /** Stops the background thread; waits briefly for a sample in progress. Safe to call more than once. */

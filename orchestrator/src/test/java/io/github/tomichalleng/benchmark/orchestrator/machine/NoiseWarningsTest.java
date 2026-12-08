@@ -99,8 +99,28 @@ class NoiseWarningsTest {
     }
 
     @Test
-    void unknownValuesDoNotWarn() {
-        assertEquals(List.of(),
-                NoiseWarnings.evaluate(Optional.empty(), Optional.empty(), TURBO_UNKNOWN, samplesWithADip(12), OptionalDouble.empty(), NO_COUNTERS));
+    void withNoCountersAndNoBaseFrequencyThrottlingIsNotChecked() {
+        // Unknown power supply and governor are not warned about, but a throttling check that cannot
+        // run is: the report says so instead of staying silent (final review).
+        assertEquals(List.of(NOT_CHECKED_NO_FREQUENCY),
+                NoiseWarnings.evaluate(Optional.empty(), Optional.empty(), TURBO_UNKNOWN, samplesWithADip(12),
+                        OptionalDouble.empty(), NO_COUNTERS));
     }
+
+    @Test
+    void withNoCountersAndNoFrequencySamplesThrottlingIsNotChecked() {
+        assertEquals(List.of(NOT_CHECKED_NO_FREQUENCY),
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_UNKNOWN, List.of(), BASE,
+                        NO_COUNTERS));
+    }
+
+    @Test
+    void withThrottleCountersAnUnknownFrequencyDoesNotMatter() {
+        assertEquals(List.of(),
+                NoiseWarnings.evaluate(Optional.of(true), Optional.of("performance"), TURBO_UNKNOWN, List.of(),
+                        OptionalDouble.empty(), OptionalLong.of(0)));
+    }
+
+    private static final String NOT_CHECKED_NO_FREQUENCY = "throttling not checked: this machine has no CPU throttle "
+            + "counters, and its CPU frequency or base frequency cannot be read";
 }

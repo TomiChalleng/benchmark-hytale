@@ -46,9 +46,14 @@ public final class NoiseWarnings {
             // time. Nothing else can see throttling, so say so instead of staying silent.
             warnings.add("throttling not checked: this machine has no CPU throttle counters, "
                     + "and with Turbo Boost off the frequency cannot show it");
-        } else if (baseMhz.isPresent()
-                && longestRunBelow(frequenciesMhz, baseMhz.getAsDouble()) >= THROTTLING_SAMPLES) {
-            warnings.add("mean frequency below base for at least 10 s (possible throttling)");
+        } else if (baseMhz.isPresent() && !frequenciesMhz.isEmpty()) {
+            if (longestRunBelow(frequenciesMhz, baseMhz.getAsDouble()) >= THROTTLING_SAMPLES) {
+                warnings.add("mean frequency below base for at least 10 s (possible throttling)");
+            }
+        } else {
+            // No counters and no frequency to compare: say so instead of staying silent.
+            warnings.add("throttling not checked: this machine has no CPU throttle counters, "
+                    + "and its CPU frequency or base frequency cannot be read");
         }
         return List.copyOf(warnings);
     }

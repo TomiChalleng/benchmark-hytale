@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  * value that cannot be read is returned as empty: a missing sensor must never
  * stop a benchmark.
  */
-public final class MachineReader {
+public class MachineReader {
 
     private final Path sys;
     private final Path proc;
@@ -50,14 +50,24 @@ public final class MachineReader {
 
     /**
      * Whether Turbo Boost is on: from {@code intel_pstate/no_turbo} (1 means off) on Intel CPUs with
-     * that driver, otherwise from {@code cpufreq/boost} (1 means on); empty if neither exists.
+     * that driver, otherwise from {@code cpufreq/boost} (1 means on); empty if neither exists, or if
+     * the file holds anything but 0 or 1.
      */
     public Optional<Boolean> turboBoost() {
         Optional<String> noTurbo = readTrimmed(sys.resolve("devices/system/cpu/intel_pstate/no_turbo"));
         if (noTurbo.isPresent()) {
-            return noTurbo.map(value -> !value.equals("1"));
+            return zeroOrOne(noTurbo.get()).map(off -> !off);
         }
-        return readTrimmed(sys.resolve("devices/system/cpu/cpufreq/boost")).map(value -> value.equals("1"));
+        return readTrimmed(sys.resolve("devices/system/cpu/cpufreq/boost")).flatMap(MachineReader::zeroOrOne);
+    }
+
+    /** "1" is true and "0" is false; anything else is unknown rather than guessed. */
+    private static Optional<Boolean> zeroOrOne(String value) {
+        return switch (value) {
+            case "1" -> Optional.of(true);
+            case "0" -> Optional.of(false);
+            default -> Optional.empty();
+        };
     }
 
     /** Mean of the current frequency of every core. */

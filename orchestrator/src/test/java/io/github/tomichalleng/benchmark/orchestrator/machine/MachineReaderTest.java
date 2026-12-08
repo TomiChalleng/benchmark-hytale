@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,6 +56,18 @@ class MachineReaderTest {
         assertEquals(Optional.of(true), system.reader().turboBoost());
         system.write(system.sys, "devices/system/cpu/cpufreq/boost", "0\n");
         assertEquals(Optional.of(false), system.reader().turboBoost());
+    }
+
+    @Test
+    void anUnexpectedTurboBoostValueIsUnknown() throws Exception {
+        // The kernel writes 0 or 1; anything else is not guessed as on or off.
+        FakeSystem system = new FakeSystem(temp).typicalLaptop();
+        system.write(system.sys, "devices/system/cpu/intel_pstate/no_turbo", "2\n");
+        assertEquals(Optional.empty(), system.reader().turboBoost());
+
+        FakeSystem withoutPstate = new FakeSystem(temp.resolve("other"));
+        withoutPstate.write(withoutPstate.sys, "devices/system/cpu/cpufreq/boost", "2\n");
+        assertEquals(Optional.empty(), withoutPstate.reader().turboBoost());
     }
 
     @Test
@@ -142,6 +155,42 @@ class MachineReaderTest {
         }
         assertEquals(new MachineConditions("11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz", "performance", false,
                 4000.0, 2700.0, 55.0, true, List.of()), conditions);
+    }
+
+    @Test
+    void aSampleThatThrowsIsWarnedAboutAndSamplingGoesOn() throws Exception {
+        // Read and parse errors are already caught inside the reader; this is anything else.
+        FailingOnceReader reader = new FailingOnceReader(new FakeSystem(temp).typicalLaptop());
+        MachineConditions conditions;
+        try (MachineSampler sampler = MachineSampler.start(reader, Duration.ofMillis(20))) {
+            Thread.sleep(200);
+            conditions = sampler.finish();
+        }
+        assertTrue(conditions.warnings().stream().anyMatch(w -> w.startsWith("machine sampling failed in 1 of ")
+                && w.contains("IllegalStateException: unexpected")), conditions.warnings().toString());
+        assertTrue(reader.callsAfterTheFailure.get() > 0, "sampling stopped after the failure");
+    }
+
+    /** A real reader whose second frequency reading throws an unexpected exception. */
+    private static final class FailingOnceReader extends MachineReader {
+        private final AtomicInteger calls = new AtomicInteger();
+        final AtomicInteger callsAfterTheFailure = new AtomicInteger();
+
+        FailingOnceReader(FakeSystem system) {
+            super(system.sys, system.proc);
+        }
+
+        @Override
+        public OptionalDouble meanFrequencyMhz() {
+            int call = calls.incrementAndGet();
+            if (call == 2) {
+                throw new IllegalStateException("unexpected");
+            }
+            if (call > 2) {
+                callsAfterTheFailure.incrementAndGet();
+            }
+            return super.meanFrequencyMhz();
+        }
     }
 
     @Test
