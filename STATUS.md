@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-08 (plan 2: tasks 1-12 checked on the laptop)
+Last updated: 2026-12-08 (plan 2: tasks 1-12 checked on the laptop; task 13 code done, sizing next)
 
 ## Done
 
@@ -51,13 +51,15 @@ Checked on the laptop (2026-12-08, data below): tasks 1-8. Tasks 9-10 are tested
 - After the laptop check: `heap_after_gc_max_mb` is the heap after the last collection before the window when none falls inside it (an idle world rarely collects).
 - Task 11: scenario parameters can be text (a fake player's route and mode); `PlayerSpec` (`players`, `route`, `mode`, `height`) and `FakePlayers` (join from 203.0.113.N, 30 s limit naming the player, failures after the join reported, leave); the `players-smoke` workload and scenario through `HytalePlayerServer` (`Universe.addPlayer` with the fake connection, `removePlayer`). Checked on the laptop (data below). The report's `Players` line shows the fake players.
 - Task 12: each fake player has an encoder thread that frames every packet with `PacketIO.writeFramedPacket` (the default transport's path, kept on netty's `ByteBuf` by the 0.9 migration guide) and counts it per type; encoder threads are in the `network` family, the clients' own threads in `fake_clients`. Totals in `Network` (`packets_total`, `bytes_before_total`, `bytes_wire_total`), about 200 types in `Packets`, all reported in every run; the report shows only the types that sent something. Checked on the laptop (data below).
+- Task 13, code (not yet run on the laptop): the `chunks-loading` workload loads the warm-up and measured squares with `NO_GENERATE` and fails unless exactly the measured chunks were read from disk and none was generated (`loading_total_ms`, `loading_chunk_p50_ms`, `loading_chunk_p95_ms`); `bench prepare-world chunks-loading` generates both squares into the reference world; `scenarios/chunks-loading.json` uses the seed, world settings and squares of `chunks-generation`, not calibrated yet. Shared classes renamed `ChunkDriver`, `ChunkSquares`, `ChunkScenario`.
+- Decision 0010: the part of each garbage collector pause inside a system's tick is taken out of its time; `gc_pause_in_systems_ms` shows the total. Until `chunks-loading`'s calibration compares them, the groups are also reported with the pauses (`subsystem_<group>_with_gc_ms`).
 
 ## Next
 
 - Small readability items for the report (not urgent): show the `Packets` table grouped by type and the byte counts in KB or MB.
 - Optional, for information: `players-smoke` against a pre-release server (none on the laptop yet).
-- Then the focused scenarios (Tasks 13 onwards).
-- Task 13, before judging `subsystem_chunks_ms`: a system's time includes any stop-the-world pause that falls inside it (GC pauses of about 115 ms in `chunks-generation`); in one A/A run that gave `subsystem_network_ms` and `subsystem_physics_ms` a CV of about 200 %. Decide with data how judged subsystem metrics treat it.
+- Task 13 on the laptop: `bench prepare-world chunks-loading`, then sizing (`inFlight`, length of the window, tick rate) and the noise of `subsystem_<group>_ms` against `subsystem_<group>_with_gc_ms`; then three noise runs, the sensitivity check (candidate `-XX:ActiveProcessorCount`: loading decodes on the common pool, `ChunkGrid.getChunkReferenceAsync`), `subsystem_chunks_ms` judged, and the calibration note.
+- Then Tasks 14 onwards.
 
 ## Notes for the next session
 
