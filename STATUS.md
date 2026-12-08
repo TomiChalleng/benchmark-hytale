@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-07 (plan 1 finished, reviewed and merged into `main`)
+Last updated: 2026-12-08 (deferred minor findings fixed; next: design plan 2)
 
 ## Done
 
@@ -25,7 +25,8 @@ Last updated: 2026-12-07 (plan 1 finished, reviewed and merged into `main`)
 - Task 13 closed (decision 0007): `FalsePositiveRateTest`; scenarios gain `workload` and `metricsWithoutVerdict` (`not judged` verdict); `chunks-generation` calibrated to 5 runs per side, threshold 5 %, `tick_max_ms`, `tick_mean_ms` and `ticks_over_budget` not judged; `scenarios/chunks-generation-all-on.json`; the machine conditions record Turbo Boost and warn when it is on. Three noise runs with Turbo Boost off: no false `likely`, about 11 minutes each.
 - Task 14 closed (decision 0008): the sensitivity check found that `inFlight: 8` limited the scenario; `chunks-generation` now keeps 32 chunks in flight, the quick mode was recalibrated (note 0007, three noise runs, no false positive), and B with 10 processors gave `generation_total_ms` +6.6 %, `likely regression`. README with usage; review checklist with what was learned.
 - **Plan 1 is finished** and merged into `main`. Design and plans moved to `docs/design/` and `docs/plans/`; the working rules are in `CONTRIBUTING.md`.
-- Final whole-branch review (commits after `af1fdc7`, separate reviewer): no critical findings; 3 important ones fixed: a warning when throttling cannot be checked (no throttle counters and Turbo Boost off), the real `gc_full_collections` rule in note 0007 (all 5 runs of B), and the false-positive estimate redone for `inFlight: 32` (12.6 % of A/A comparisons with a false `likely`). User decision: `tick_p99_ms` is `not judged` in both `chunks-generation` scenarios (9.8 %; note 0007, last section). Heap figures, the drift caveat on the `inFlight` curve (with Little's law) and research note sections 6-7 corrected. Minor findings are listed below for the user to decide.
+- Final whole-branch review (commits after `af1fdc7`, separate reviewer): no critical findings; 3 important ones fixed: a warning when throttling cannot be checked (no throttle counters and Turbo Boost off), the real `gc_full_collections` rule in note 0007 (all 5 runs of B), and the false-positive estimate redone for `inFlight: 32` (12.6 % of A/A comparisons with a false `likely`). User decision: `tick_p99_ms` is `not judged` in both `chunks-generation` scenarios (9.8 %; note 0007, last section). Heap figures, the drift caveat on the `inFlight` curve (with Little's law) and research note sections 6-7 corrected. Its minor findings: see the next item.
+- Deferred minor findings (2026-12-08, user's choice B: everything that was silent or pointed to the wrong place): `bench compare` names the file when an old results folder cannot be read; scenarios declare their calibration (required field `calibration`: the note that calibrated them, or `null`), and the report warns about an uncalibrated scenario and shows the workload; the report warns when throttling cannot be checked (no counters and no readable frequency) and when machine sampling fails; odd Turbo Boost values read as unknown; a `metricsWithoutVerdict` typo names the scenario instead of a server log; stale texts fixed. Checked on the laptop: an `idle` comparison shows the calibration warning.
 - Research: `docs/research/how-established-benchmarks-work.md` (how game and software benchmarks work, their problems, and how plan 1 compares).
 - User decision: quality comes first; the 5-minute quick-mode target is only a preference (design §4 and §7.2.1).
 - First real run (Task 11): `prepare-world` and `quick idle` work end to end; Ctrl+C leaves no server; machine readings make sense.
@@ -34,32 +35,22 @@ Last updated: 2026-12-07 (plan 1 finished, reviewed and merged into `main`)
 
 ## Next
 
-- The user decides which deferred minor findings to fix.
-- Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, and whether full mode, with more runs, judges `tick_p99_ms` again.
+- Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, whether full mode, with more runs, judges `tick_p99_ms` again, and the minor findings left for it (below).
 
-## Pending on the user's side
+## Minor findings left for plan 2
 
-- Update the laptop's clone: the repository was recreated on 2026-12-08 with a clean history, so the old clone must switch to the new `main` and drop its old objects (commands given in the session).
+Plan 2 rewrites these parts anyway (more workloads, the tick source read in chunks for full mode), so they are fixed there:
 
-## Deferred minor findings (final review)
-
-- Results folders written before `workload` existed fail with "Missing creator property 'workload'".
-- Turbo Boost parsing treats odd values inconsistently (`no_turbo` other than 1 reads as on; `boost` other than 1 reads as off).
-- `ScenarioFilesTest` checks metric names against all workloads together, not the scenario's own workload.
-- The early `metricsWithoutVerdict` check's error points to B-1's log instead of the scenario file.
-- The report does not show the scenario's `workload`.
-- Stale text: the plan's `warmupRadius` 4 (it is 8), the `KNOWN_WORKLOADS` javadoc, 55-62 against 55-63 °C in the machine guide.
-- `idle` is not calibrated (3 runs, every metric judged) and its report does not say so.
-- `MachineSampler` stops sampling without a warning if a sample throws an unexpected exception (read and parse errors are already caught).
-- With Turbo Boost, base frequency and throttle counters all unknown, throttling is not checked and nothing says so.
+- `ScenarioFilesTest` checks metric names against all workloads together, not the scenario's own workload (the early check at run time still catches a mistake after one run of each side).
+- `HytaleTickSource` calls a world that is stopping "the server API changed".
+- The world's `config.json` has no `"Version"` (covered by the world check).
 
 ## Notes for the next session
 
 - The user's laptop: the system disk is small (about 5 GB free), so the repository lives in `/mnt/ubuntu/dev/benchmark-hytale` and `~/.gradle` is a symlink to `/mnt/ubuntu/dev/gradle`. Large files (server copies, worlds, results) go to `/mnt/ubuntu` too. Java: package `jdk25-openjdk` (a JRE is not enough for Gradle), set as default with `archlinux-java`; the shell is fish.
 - Before every measuring session on the laptop: `sudo cpupower frequency-set -g performance` and `echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo` (both reset on reboot); let the laptop cool. The orchestrator only warns about the governor and Turbo Boost (user decision, 2026-12-07).
 - On the laptop, the fish function `tanda [scenario]` (saved with `funcsave`) runs `bench quick` with `comparisons/noise-gc.local.json` and prints the GC detail, the CV of each metric and the report. Local comparisons there: `noise.local.json` and `noise-gc.local.json` (8 GB), `noise-4g.local.json`, `noise-6g.local.json`.
-- Results folders made before the format changes of Task 13 (`workload`, `metricsWithoutVerdict`, `turboBoost`) cannot be compared again with `bench compare`.
-- Minor findings of the first whole-branch review, still open: `MachineSampler` stops silently if a sample throws; `HytaleTickSource` calls a world that is stopping "the server API changed"; `config.json` has no `"Version"` (covered by the world check).
+- Results folders made before a format change (Task 13: `workload`, `metricsWithoutVerdict`, `turboBoost`; 2026-12-08: `calibration`) cannot be compared again with `bench compare`, which says so and names the file.
 
 ## Blocked
 
