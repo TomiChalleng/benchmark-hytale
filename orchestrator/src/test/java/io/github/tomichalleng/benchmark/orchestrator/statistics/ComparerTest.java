@@ -20,7 +20,7 @@ class ComparerTest {
 
     private static final MachineConditions CONDITIONS =
             new MachineConditions("cpu", "6.17.9-2-cachyos", "performance", false, null, null, null, true, List.of());
-    private static final Comparer COMPARER = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of());
+    private static final Comparer COMPARER = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_p95_ms"));
 
     private static RunRecord run(String side, int index, String scenario, String error, Metric... metrics) {
         var result = new RunResult(1, scenario, "0.7.7", "25.0.1", 40, List.of(metrics), error);
@@ -67,8 +67,8 @@ class ComparerTest {
     }
 
     @Test
-    void aMetricWithoutVerdictKeepsItsMediansAndIntervalButIsNotJudged() {
-        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_p95_ms"));
+    void aMetricNotJudgedKeepsItsMediansAndInterval() {
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of());
         MetricComparison c = comparer.compare(threeAndThree()).get(0);
         assertEquals(11.0, c.medianA());
         assertEquals(21.0, c.medianB());
@@ -77,9 +77,9 @@ class ComparerTest {
     }
 
     @Test
-    void aMetricWithoutVerdictOnOnlyOneSideIsStillMissing() {
+    void aMetricNotJudgedOnOnlyOneSideIsStillMissing() {
         // "Missing" says more than "not judged": a side does not measure it at all.
-        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("x"));
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of());
         Metric extra = new Metric("x", "Tick", "ms", LOWER_IS_BETTER, 1);
         List<RunRecord> runs = List.of(
                 run("A", 1, p95(10)), run("B", 1, p95(20), extra), run("B", 2, p95(21), extra),
@@ -89,12 +89,24 @@ class ComparerTest {
     }
 
     @Test
-    void aMetricWithoutVerdictThatNoRunReportsFails() {
-        // A typo in the scenario would otherwise leave the noisy metric judged, silently.
-        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_max_ms"));
+    void aJudgedMetricThatNoRunReportsFails() {
+        // A typo in the scenario would otherwise leave the metric without a verdict, silently.
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_p95_ms", "tick_max_ms"));
         var e = assertThrows(IllegalArgumentException.class, () -> comparer.compare(threeAndThree()));
-        assertTrue(e.getMessage().contains("metricsWithoutVerdict") && e.getMessage().contains("tick_max_ms"),
+        assertTrue(e.getMessage().contains("judgedMetrics") && e.getMessage().contains("tick_max_ms"),
                 e.getMessage());
+    }
+
+    @Test
+    void onlyJudgedMetricsGetAVerdict() {
+        var comparer = new Comparer(new Bootstrap(10_000, 0.95, 42L), 0.05, false, Set.of("tick_p95_ms"));
+        Metric extra = new Metric("x", "Tick", "ms", LOWER_IS_BETTER, 1);
+        List<RunRecord> runs = List.of(
+                run("A", 1, p95(10), extra), run("B", 1, p95(20), extra), run("B", 2, p95(21), extra),
+                run("A", 2, p95(11), extra), run("A", 3, p95(12), extra), run("B", 3, p95(22), extra));
+        List<MetricComparison> all = comparer.compare(runs);
+        assertEquals(Verdict.REGRESSION, all.stream().filter(c -> c.name().equals("tick_p95_ms")).findFirst().orElseThrow().verdict());
+        assertEquals(Verdict.NOT_JUDGED, all.stream().filter(c -> c.name().equals("x")).findFirst().orElseThrow().verdict());
     }
 
     @Test

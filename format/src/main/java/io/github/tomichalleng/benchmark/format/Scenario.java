@@ -23,15 +23,16 @@ import java.util.Objects;
  * @param parameters         scenario-specific parameters
  * @param worldSettings      written as-is into the reference world's {@code config.json}
  *                           (for example {@code IsGameTimePaused}); empty for none (decision 0004)
- * @param metricsWithoutVerdict metrics too noisy in this scenario to get a verdict: the report still
- *                           shows their medians and interval, as "not judged"; empty for none
+ * @param judgedMetrics      the metrics that get a verdict in this scenario (its own subsystem's, plan 2
+ *                           design 5.5); every other metric is shown with its medians and interval, as
+ *                           "not judged"; empty for none
  * @param calibration        the repository path of the note whose noise test set this scenario's runs per side,
- *                           threshold and metrics without a verdict; {@code null} if it has not been calibrated,
+ *                           threshold and judged metrics; {@code null} if it has not been calibrated,
  *                           and the report then says so
  */
 public record Scenario(String name, String workload, String mode, String referenceWorld, long seed, int warmupSeconds,
         int measurementSeconds, int runsPerSide, double relativeThreshold, Map<String, Double> parameters,
-        Map<String, Object> worldSettings, List<String> metricsWithoutVerdict, String calibration) {
+        Map<String, Object> worldSettings, List<String> judgedMetrics, String calibration) {
 
     public Scenario {
         Objects.requireNonNull(name, "name");
@@ -59,17 +60,17 @@ public record Scenario(String name, String workload, String mode, String referen
         if (worldSettings.containsKey("Seed")) {
             throw new IllegalArgumentException("worldSettings cannot contain 'Seed': use the 'seed' field");
         }
-        Objects.requireNonNull(metricsWithoutVerdict, "metricsWithoutVerdict");
+        Objects.requireNonNull(judgedMetrics, "judgedMetrics");
         var seen = new HashSet<String>();
-        for (String metric : metricsWithoutVerdict) {
+        for (String metric : judgedMetrics) {
             if (metric == null || metric.isBlank()) {
-                throw new IllegalArgumentException("metricsWithoutVerdict contains an empty name");
+                throw new IllegalArgumentException("judgedMetrics contains an empty name");
             }
             if (!seen.add(metric)) {
-                throw new IllegalArgumentException("metricsWithoutVerdict names " + metric + " twice");
+                throw new IllegalArgumentException("judgedMetrics names " + metric + " twice");
             }
         }
-        metricsWithoutVerdict = List.copyOf(metricsWithoutVerdict);
+        judgedMetrics = List.copyOf(judgedMetrics);
         if (calibration != null && calibration.isBlank()) {
             throw new IllegalArgumentException("calibration must be the path of a note, or null if not calibrated");
         }

@@ -18,6 +18,7 @@
     "warmupRadius": 8
   },
   "worldSettings": {},
-  "metricsWithoutVerdict": ["tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"],
+  "judgedMetrics": ["generation_total_ms", "generation_chunk_p50_ms", "generation_chunk_p95_ms",
+    "gc_pause_total_ms", "gc_pauses", "gc_full_collections", "tick_p50_ms", "tick_p95_ms"],
   "calibration": "docs/decisions/0007-quick-mode-calibration.md"
 }

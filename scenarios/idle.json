@@ -14,6 +14,7 @@
     "ForcedWeather": "Zone1_Sunny",
     "IsSpawningNPC": false
   },
-  "metricsWithoutVerdict": [],
+  "judgedMetrics": ["tick_mean_ms", "tick_p50_ms", "tick_p95_ms", "tick_p99_ms", "tick_max_ms", "ticks_over_budget", "ticks_measured",
+    "gc_pause_total_ms", "gc_pauses", "gc_full_collections"],
   "calibration": null
 }

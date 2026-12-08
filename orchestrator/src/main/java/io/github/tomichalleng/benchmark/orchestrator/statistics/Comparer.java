@@ -22,17 +22,17 @@ public final class Comparer {
     private final Bootstrap bootstrap;
     private final double relativeThreshold;
     private final boolean quickMode;
-    private final Set<String> metricsWithoutVerdict;
+    private final Set<String> judgedMetrics;
 
     /**
-     * @param metricsWithoutVerdict metrics that are compared but not judged ({@link Verdict#NOT_JUDGED});
-     *                              every one must be reported by some run
+     * @param judgedMetrics the metrics that get a verdict; every other one is compared but not judged
+     *                      ({@link Verdict#NOT_JUDGED}). Every judged metric must be reported by some run.
      */
-    public Comparer(Bootstrap bootstrap, double relativeThreshold, boolean quickMode, Set<String> metricsWithoutVerdict) {
+    public Comparer(Bootstrap bootstrap, double relativeThreshold, boolean quickMode, Set<String> judgedMetrics) {
         this.bootstrap = bootstrap;
         this.relativeThreshold = relativeThreshold;
         this.quickMode = quickMode;
-        this.metricsWithoutVerdict = Set.copyOf(metricsWithoutVerdict);
+        this.judgedMetrics = Set.copyOf(judgedMetrics);
     }
 
     /** One comparison per metric, sorted by group and then by name. */
@@ -42,9 +42,9 @@ public final class Comparer {
         List<RunRecord> runsB = runs.stream().filter(r -> r.side().equals("B")).toList();
 
         Map<String, Metric> metrics = firstOccurrenceOfEachMetric(runs);
-        for (String name : metricsWithoutVerdict) {
+        for (String name : judgedMetrics) {
             if (!metrics.containsKey(name)) {
-                throw new IllegalArgumentException("metricsWithoutVerdict names " + name + ", which no run reports");
+                throw new IllegalArgumentException("judgedMetrics names " + name + ", which no run reports");
             }
         }
 
@@ -69,9 +69,9 @@ public final class Comparer {
         }
         Interval interval = bootstrap.differenceOfMedians(a, b);
         double medianA = Percentiles.median(a);
-        Verdict verdict = metricsWithoutVerdict.contains(metric.name())
-                ? Verdict.NOT_JUDGED
-                : Judge.decide(interval, medianA, metric.direction(), relativeThreshold, quickMode);
+        Verdict verdict = judgedMetrics.contains(metric.name())
+                ? Judge.decide(interval, medianA, metric.direction(), relativeThreshold, quickMode)
+                : Verdict.NOT_JUDGED;
         return new MetricComparison(metric.name(), metric.group(), metric.unit(), metric.direction(),
                 medianA, Percentiles.median(b), interval, verdict);
     }

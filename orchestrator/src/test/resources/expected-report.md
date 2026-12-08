@@ -51,7 +51,7 @@
 - Calibration: docs/decisions/0007-quick-mode-calibration.md
 - Runs per side: 3
 - Relative threshold: 5.0 %
-- Metrics without a verdict: tick_max_ms
+- Judged metrics: tick_max_ms
 - Bootstrap: 10000 resamples, 95 % confidence, seed 42
 - Scenario: warm-up 15 s, measurement 120 s, seed 1, reference world worlds/chunks-generation
 - Scenario parameters: centerX=200.5, inFlight=8, radius=8

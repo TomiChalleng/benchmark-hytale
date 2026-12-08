@@ -103,7 +103,7 @@ public final class QuickRunner {
      * @throws NoSuchFileException      if the reference world or the agent JAR does not exist (before any server starts)
      * @throws IllegalArgumentException if the scenario is not in quick mode or the reference world is not the
      *                                  scenario's (before any server starts), or if the first run of each side
-     *                                  does not report a metric the scenario lists in {@code metricsWithoutVerdict}
+     *                                  does not report a metric the scenario lists in {@code judgedMetrics}
      * @throws RunFailedException    if a run fails; nothing else runs and there is no report
      * @throws IllegalStateException if {@link #stop()} was already called
      */
@@ -154,7 +154,7 @@ public final class QuickRunner {
                 System.out.printf("  done in %d s%n", Duration.between(start, Instant.now()).toSeconds());
                 done.add(run);
                 if (!checked && done.stream().map(PlannedRun::side).distinct().count() == 2) {
-                    checkMetricsWithoutVerdict(dir, scenario, done);
+                    checkJudgedMetrics(dir, scenario, done);
                     checked = true;
                 }
             }
@@ -215,7 +215,7 @@ public final class QuickRunner {
 
         boolean quickMode = scenario.mode().equals("quick");
         Comparer comparer = new Comparer(new Bootstrap(RESAMPLES, LEVEL, SEED), scenario.relativeThreshold(), quickMode,
-                Set.copyOf(scenario.metricsWithoutVerdict()));
+                Set.copyOf(scenario.judgedMetrics()));
         List<MetricComparison> metrics = comparer.compare(runs);
         var parameters = new StatisticsParameters(RESAMPLES, LEVEL, SEED, scenario.relativeThreshold(),
                 scenario.runsPerSide());
@@ -325,21 +325,21 @@ public final class QuickRunner {
     }
 
     /**
-     * Once each side has run once: every metric the scenario lists in {@code metricsWithoutVerdict}
+     * Once each side has run once: every metric the scenario lists in {@code judgedMetrics}
      * must be reported by one of those runs, so a typo stops the comparison early. The mistake is in
      * the scenario, not in a run, so the error names the scenario and no server log.
      */
-    private static void checkMetricsWithoutVerdict(Path dir, Scenario scenario, List<PlannedRun> done)
+    private static void checkJudgedMetrics(Path dir, Scenario scenario, List<PlannedRun> done)
             throws RunFailedException, IOException {
         Set<String> reported = new TreeSet<>();
         for (PlannedRun run : done) {
             readRun(dir, run).result().metrics().forEach(metric -> reported.add(metric.name()));
         }
-        for (String name : scenario.metricsWithoutVerdict()) {
+        for (String name : scenario.judgedMetrics()) {
             if (!reported.contains(name)) {
                 String runs = String.join(" and ", done.stream().map(PlannedRun::name).toList());
                 throw new IllegalArgumentException("the scenario '" + scenario.name() + "' lists " + name
-                        + " in metricsWithoutVerdict, but " + runs + " do not report it (a typo?); they report: "
+                        + " in judgedMetrics, but " + runs + " do not report it (a typo?); they report: "
                         + String.join(", ", reported) + ". The comparison was aborted and no report was written.");
             }
         }

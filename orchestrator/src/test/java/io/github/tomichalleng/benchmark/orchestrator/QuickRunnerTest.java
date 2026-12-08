@@ -97,12 +97,12 @@ class QuickRunnerTest {
     }
 
     private static Scenario scenario(Path world) {
-        return scenario(world, List.of());
+        return scenario(world, List.of("tick_p95_ms"));
     }
 
-    private static Scenario scenario(Path world, List<String> metricsWithoutVerdict) {
+    private static Scenario scenario(Path world, List<String> judgedMetrics) {
         return new Scenario("idle", "idle", "quick", world.toString(), 1L, 0, 1, 3, 0.05, Map.of(), Map.of(),
-                metricsWithoutVerdict, null);
+                judgedMetrics, null);
     }
 
     /** A result like the agent's: tick_p95_ms is 10 + index in A and 20 + index in B. */
@@ -161,12 +161,12 @@ class QuickRunnerTest {
     }
 
     @Test
-    void aMetricWithoutVerdictIsShownAsNotJudged() throws Exception {
-        Path dir = runner(Map.of()).run(scenario(referenceWorld, List.of("tick_p95_ms")), comparison, agentJar);
+    void aMetricNotInJudgedMetricsIsShownAsNotJudged() throws Exception {
+        Path dir = runner(Map.of()).run(scenario(referenceWorld, List.of()), comparison, agentJar);
 
         String report = Files.readString(dir.resolve("report.md"));
         assertTrue(report.contains("- **Not judged:** tick_p95_ms"), report);
-        assertTrue(report.contains("- Metrics without a verdict: tick_p95_ms"), report);
+        assertTrue(report.contains("- Judged metrics: none"), report);
     }
 
     // ---------- runs happen on tmpfs (decision 0005) ----------
@@ -291,16 +291,16 @@ class QuickRunnerTest {
     }
 
     @Test
-    void aMetricWithoutVerdictThatTheFirstRunsDoNotReportAbortsAfterThem() throws Exception {
+    void aJudgedMetricThatTheFirstRunsDoNotReportAbortsAfterThem() throws Exception {
         // A typo in the scenario costs one run of each side, not a whole comparison.
         QuickRunner runner = runner(Map.of());
 
         // The scenario is wrong, not a run: the error names the scenario, not a server log.
         var e = assertThrows(IllegalArgumentException.class,
-                () -> runner.run(scenario(referenceWorld, List.of("tick_max_ms")), comparison, agentJar));
+                () -> runner.run(scenario(referenceWorld, List.of("tick_p95_ms", "tick_max_ms")), comparison, agentJar));
 
         assertTrue(e.getMessage().contains("scenario 'idle'"), e.getMessage());
-        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("judgedMetrics"), e.getMessage());
         assertTrue(e.getMessage().contains("tick_max_ms"), e.getMessage());
         assertTrue(e.getMessage().contains("tick_p95_ms"), "what the runs do report, to spot the typo: " + e.getMessage());
         assertTrue(e.getMessage().contains("aborted"), e.getMessage());

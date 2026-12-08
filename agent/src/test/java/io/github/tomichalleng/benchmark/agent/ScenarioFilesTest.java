@@ -91,7 +91,10 @@ class ScenarioFilesTest {
         // Calibrated with the noise test (Task 13, note 0007).
         assertEquals(5, chunks.runsPerSide());
         assertEquals(0.05, chunks.relativeThreshold());
-        assertEquals(List.of("tick_max_ms", "tick_mean_ms", "tick_p99_ms", "ticks_over_budget"), chunks.metricsWithoutVerdict());
+        // Everything it reports except tick_max_ms, tick_mean_ms, tick_p99_ms and ticks_over_budget (note 0007).
+        assertEquals(List.of("generation_total_ms", "generation_chunk_p50_ms", "generation_chunk_p95_ms",
+                "gc_pause_total_ms", "gc_pauses", "gc_full_collections", "tick_p50_ms", "tick_p95_ms"),
+                chunks.judgedMetrics());
         assertEquals("docs/decisions/0007-quick-mode-calibration.md", chunks.calibration());
     }
 
@@ -103,21 +106,43 @@ class ScenarioFilesTest {
         Scenario expected = new Scenario("chunks-generation-all-on", chunks.workload(), chunks.mode(),
                 "worlds/chunks-generation-all-on", chunks.seed(), chunks.warmupSeconds(), chunks.measurementSeconds(),
                 chunks.runsPerSide(), chunks.relativeThreshold(), chunks.parameters(), Map.of(),
-                chunks.metricsWithoutVerdict(), chunks.calibration()); // note 0007 covers both
+                chunks.judgedMetrics(), chunks.calibration()); // note 0007 covers both
         assertEquals(expected, allOn);
     }
 
     @Test
-    void everyMetricWithoutVerdictIsAMetricTheAgentReports() throws Exception {
+    void everyJudgedMetricIsReportedByItsOwnWorkload() throws Exception {
+        // Checked per workload: a metric of another workload would only be caught at run time.
+        for (Path file : scenarioFiles()) {
+            Scenario scenario = read(file);
+            Set<String> reported = reportedBy(scenario.workload());
+            for (String metric : scenario.judgedMetrics()) {
+                assertTrue(reported.contains(metric),
+                        file + ": " + metric + " is not a metric of the " + scenario.workload() + " workload");
+            }
+        }
+    }
+
+    @Test
+    void idleJudgesEverythingItReports() throws Exception {
+        // As before judgedMetrics existed: idle had no metric without a verdict.
+        assertEquals(reportedBy("idle"), Set.copyOf(read(scenarios().resolve("idle.json")).judgedMetrics()));
+    }
+
+    /** The names of the metrics a workload reports, from the same code the agent uses. */
+    private static Set<String> reportedBy(String workload) {
         Set<String> reported = new HashSet<>();
         TickSummary.metrics(new long[] {1_000_000L}, 33.0).forEach(m -> reported.add(m.name()));
         new GcSnapshot(0, 0, 0).metricsSince(new GcSnapshot(0, 0, 0)).forEach(m -> reported.add(m.name()));
-        ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
-                .map(Metric::name).forEach(reported::add);
-        for (Path file : scenarioFiles()) {
-            for (String metric : read(file).metricsWithoutVerdict()) {
-                assertTrue(reported.contains(metric), file + ": " + metric + " is not a metric the agent reports");
+        switch (workload) {
+            case "idle" -> { }
+            case "chunks-generation" -> {
+                reported.remove("ticks_measured"); // its window lasts as long as the generation (AgentFlow)
+                ChunksGenerationScenario.metrics(0, 1_000_000L, new long[] {1_000_000L}).stream()
+                        .map(Metric::name).forEach(reported::add);
             }
+            default -> throw new AssertionError("no metric list for workload " + workload);
         }
+        return reported;
     }
 }

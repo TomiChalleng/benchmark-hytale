@@ -90,7 +90,7 @@ Updated at the end of plan 1; the table first written for the user's decision sh
 | Check that the warm-up was enough | Barrett [37] | **Missing** | Nothing checks for a trend inside the window. |
 | Confidence intervals, not best-of or averages | Georges [40], Kalibera [39] | **Done** | Bootstrap of the difference of medians, 95 %. |
 | Validate with A/A before trusting results | Gamers Nexus [10], PTS [21] | **Done** | Task 13 noise test and false-positive simulation. |
-| Threshold per metric; drop noisy ones | Mozilla [29] | **Done** | Relative threshold; `metricsWithoutVerdict` ("not judged"): `tick_max_ms`, `tick_mean_ms`, `tick_p99_ms` and `ticks_over_budget` in `chunks-generation` (note 0007). |
+| Threshold per metric; drop noisy ones | Mozilla [29] | **Done** | Relative threshold; each scenario lists the metrics it judges (`judgedMetrics`, plan 2), everything else is "not judged": `tick_max_ms`, `tick_mean_ms`, `tick_p99_ms` and `ticks_over_budget` are left out in `chunks-generation` (note 0007). |
 | More runs when noise is high | PTS [21] | Not done | Fixed runs keep the statistics simple. |
 | `performance` governor | LLVM [14] | **Warns** | Decision of 2026-12-07: warn only. |
 | Files on tmpfs | LLVM [14], C2ME [7] | **Done** | Decision 0005. |

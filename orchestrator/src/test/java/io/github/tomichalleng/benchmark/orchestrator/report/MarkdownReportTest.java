@@ -117,10 +117,10 @@ class MarkdownReportTest {
     }
 
     @Test
-    void noMetricsWithoutVerdictSaysNone() {
+    void noJudgedMetricsSaysNone() {
         var idle = new Scenario("idle", "idle", "quick", "worlds/idle", 1L, 30, 60, 3, 0.05, Map.of(), Map.of(), List.of(), null);
         String report = MarkdownReport.generate(idle, CONFIGURATIONS, METRICS, RUNS, PARAMETERS);
-        assertTrue(report.contains("- Metrics without a verdict: none\n"), report);
+        assertTrue(report.contains("- Judged metrics: none\n"), report);
     }
 
     @Test

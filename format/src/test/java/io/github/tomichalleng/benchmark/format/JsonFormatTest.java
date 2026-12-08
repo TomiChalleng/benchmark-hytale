@@ -99,7 +99,7 @@ class JsonFormatTest {
               "relativeThreshold": 0.05,
               "parameters": {"radius": 8, "inFlight": 8},
               "worldSettings": {"IsGameTimePaused": true, "ForcedWeather": "Zone1_Sunny"},
-              "metricsWithoutVerdict": ["tick_max_ms"],
+              "judgedMetrics": ["tick_max_ms"],
               "calibration": "docs/decisions/0007-quick-mode-calibration.md"
             }
             """;
@@ -139,28 +139,28 @@ class JsonFormatTest {
     }
 
     @Test
-    void metricsWithoutVerdictIsRequired() {
+    void judgedMetricsIsRequired() {
         // Like every known field: an empty list says "none", a missing one is a mistake.
-        String json = SCENARIO_JSON.replace(",\n  \"metricsWithoutVerdict\": [\"tick_max_ms\"]", "");
-        assertFalse(json.contains("metricsWithoutVerdict"), json);
+        String json = SCENARIO_JSON.replace(",\n  \"judgedMetrics\": [\"tick_max_ms\"]", "");
+        assertFalse(json.contains("judgedMetrics"), json);
         var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
-        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("judgedMetrics"), e.getMessage());
     }
 
     @Test
-    void metricsWithoutVerdictCannotRepeatAName() {
+    void judgedMetricsCannotRepeatAName() {
         String json = SCENARIO_JSON.replace("[\"tick_max_ms\"]", "[\"tick_max_ms\", \"tick_max_ms\"]");
         var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
-        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("judgedMetrics"), e.getMessage());
         assertTrue(e.getMessage().contains("tick_max_ms"), e.getMessage());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"\"\"", "\" \"", "null"})
-    void metricsWithoutVerdictCannotHaveAnEmptyName(String name) {
+    void judgedMetricsCannotHaveAnEmptyName(String name) {
         String json = SCENARIO_JSON.replace("[\"tick_max_ms\"]", "[\"tick_max_ms\", " + name + "]");
         var e = assertThrows(InvalidFormatException.class, () -> JsonFormat.readScenario(json));
-        assertTrue(e.getMessage().contains("metricsWithoutVerdict"), e.getMessage());
+        assertTrue(e.getMessage().contains("judgedMetrics"), e.getMessage());
     }
 
     @Test

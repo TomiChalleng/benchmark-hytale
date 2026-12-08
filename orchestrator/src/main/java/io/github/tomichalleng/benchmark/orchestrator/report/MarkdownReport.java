@@ -139,7 +139,7 @@ public final class MarkdownReport {
         out.append("- Calibration: ").append(scenario.calibration() == null ? "none" : scenario.calibration()).append('\n');
         out.append("- Runs per side: ").append(p.runsPerSide()).append('\n');
         out.append(String.format(Locale.ROOT, "- Relative threshold: %.1f %%\n", 100 * p.relativeThreshold()));
-        out.append("- Metrics without a verdict: ").append(list(scenario.metricsWithoutVerdict(), ", ")).append('\n');
+        out.append("- Judged metrics: ").append(list(scenario.judgedMetrics(), ", ")).append('\n');
         out.append(String.format(Locale.ROOT, "- Bootstrap: %d resamples, %.0f %% confidence, seed %d\n",
                 p.resamples(), 100 * p.level(), p.seed()));
         out.append("- Scenario: warm-up ").append(scenario.warmupSeconds()).append(" s, measurement ")
