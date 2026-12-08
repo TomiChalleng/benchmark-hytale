@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-08 (deferred minor findings fixed; plan 2 designed, waiting for approval)
+Last updated: 2026-12-09 (plan 2, tasks 1-10 written on branch `plan-2`; laptop checks pending)
 
 ## Done
 
@@ -33,18 +33,26 @@ Last updated: 2026-12-08 (deferred minor findings fixed; plan 2 designed, waitin
 - Whole-branch review by a separate reviewer: 3 important and 5 small findings fixed; the rest deferred to Tasks 12 and 13 (listed in the plan).
 - Second plan review (after Task 10): see the plan's "Second review" section and decision 0002, Q15.
 
+## Plan 2 (branch `plan-2`)
+
+Design `docs/design/2026-12-08-plan-2-design.md` and plan `docs/plans/2026-12-08-benchmark-plan-2.md`, both approved. Decision 0009 (fake players, confirmed by the throwaway spike on branch `spike-fake-players`, kept as a reference until the real fake player works); research notes `statistics-for-benchmark-comparisons.md` and `hytale-performance-tools.md`.
+
+Written and tested with unit tests and a type-check against the server's signatures, **not yet run on the laptop**:
+
+- Task 1: machine conditions record the kernel version.
+- Task 2: scenarios list the metrics they judge (`judgedMetrics`, replacing `metricsWithoutVerdict`); `ScenarioFilesTest` checks each scenario against its own workload.
+- Task 3: the report's `Detectable from` column (smallest effect found with 80 % power, Monte Carlo of the real rule with each comparison's noise); design §7.4 states that `no change` is an equivalence test and that verdicts rest on runs.
+- Task 4: window probes in the agent (GC is the first).
+- Task 5: results carry notes (schema 2: results of plan 1 can no longer be compared); per-subsystem timings (`Subsystems` group: ai, physics, chunks, network, entities, other) and every system's time (`Systems`; the report shows the ten most expensive); unknown systems are listed in the notes.
+- Task 6: CPU time per thread family (`Threads`: generation, network, common_pool, other; the world thread left out; HotSpot's GC threads are not visible, so a note says so).
+- Task 7: memory (`alloc_mb`, `alloc_kb_per_tick`, `alloc_kb_per_chunk`, `heap_after_gc_max_mb`).
+- Task 8: a stopping world is reported as such; decision 0002 explains why the world `config.json` needs no `Version`.
+- Tasks 9-10: the fake client's protocol (join, teleports, pongs, movement) and its connection; routes and the game's movement speeds.
+
 ## Next
 
-- Plan 2 design approved by the user (`docs/design/2026-12-08-plan-2-design.md`); plan 2 written (`docs/plans/2026-12-08-benchmark-plan-2.md`, branch `plan-2`), waiting for the user's review, then Task 1. Done on 2026-12-08 for it: decision 0009 (fake players, confirmed by a throwaway spike on branch `spike-fake-players`, kept as a reference until the real fake player exists), and the research notes `statistics-for-benchmark-comparisons.md` and `hytale-performance-tools.md`.
-- Write plan 2 (full mode, players, combined scenarios). Inputs: section 7 of the research note (record the kernel version; check that the warm-up was enough; publishing rules: disclosure, mods must not detect the agent, the desktop PC), the variant with low `inFlight` for the cost per chunk, whether full mode, with more runs, judges `tick_p99_ms` again, and the minor findings left for it (below).
-
-## Minor findings left for plan 2
-
-Plan 2 rewrites these parts anyway (more workloads, the tick source read in chunks for full mode), so they are fixed there:
-
-- `ScenarioFilesTest` checks metric names against all workloads together, not the scenario's own workload (the early check at run time still catches a mistake after one run of each side).
-- `HytaleTickSource` calls a world that is stopping "the server API changed".
-- The world's `config.json` has no `"Version"` (covered by the world check).
+- On the laptop: rebuild (`./gradlew build`); one `chunks-generation` comparison: its verdicts unchanged, the new groups `not judged`, the `Detectable from` column filled; one `idle` comparison: `subsystem_other_ms` small, and the notes (unclassified systems, GC threads).
+- Task 11: fake players in the agent and the `players-smoke` scenario; Task 12: encoding and counting packets. Then the focused scenarios (Tasks 13 onwards).
 
 ## Notes for the next session
 
