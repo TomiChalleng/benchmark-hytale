@@ -21,7 +21,7 @@ sudo archlinux-java set java-25-openjdk
    ```
 
    Check it with `cpupower frequency-info --policy`. (`bench` warns when the governor is anything else.)
-3. **Turn Turbo Boost off.** With it on, the CPU runs faster while it is cool and slows down as it heats up, so its speed changes during a comparison; with it off, it stays at its base frequency, much cooler (on the test laptop: 55-62 °C instead of 82-94 °C, and no throttling). The A/B comparison is what counts, not the absolute speed. Like the governor, it resets on reboot:
+3. **Turn Turbo Boost off.** With it on, the CPU runs faster while it is cool and slows down as it heats up, so its speed changes during a comparison; with it off, it stays at its base frequency, much cooler (on the test laptop: 55-63 °C instead of 82-94 °C, and no throttling). The A/B comparison is what counts, not the absolute speed. Like the governor, it resets on reboot:
 
    ```
    echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo

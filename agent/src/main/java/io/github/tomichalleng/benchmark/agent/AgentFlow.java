@@ -34,7 +34,7 @@ public final class AgentFlow {
     /** One tick every 33 ms at 30 TPS. */
     static final double TICK_BUDGET_MS = 33;
 
-    /** The scenarios this agent can run, by name. */
+    /** The workloads this agent can run (a scenario's {@code workload} field). */
     static final List<String> KNOWN_WORKLOADS = List.of("idle", "chunks-generation");
 
     private final AgentConfig config;
