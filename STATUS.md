@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-09 (plan 2, tasks 1-10 written on branch `plan-2`; laptop checks pending)
+Last updated: 2026-12-08 (plan 2: tasks 1-8 checked on the laptop; task 11, first part)
 
 ## Done
 
@@ -37,7 +37,7 @@ Last updated: 2026-12-09 (plan 2, tasks 1-10 written on branch `plan-2`; laptop 
 
 Design `docs/design/2026-12-08-plan-2-design.md` and plan `docs/plans/2026-12-08-benchmark-plan-2.md`, both approved. Decision 0009 (fake players, confirmed by the throwaway spike on branch `spike-fake-players`, kept as a reference until the real fake player works); research notes `statistics-for-benchmark-comparisons.md` and `hytale-performance-tools.md`.
 
-Written and tested with unit tests and a type-check against the server's signatures, **not yet run on the laptop**:
+Checked on the laptop (2026-12-08, data below): tasks 1-8. Tasks 9-10 are tested with unit tests and a type-check against the server's signatures; they first run on the server with task 11.
 
 - Task 1: machine conditions record the kernel version.
 - Task 2: scenarios list the metrics they judge (`judgedMetrics`, replacing `metricsWithoutVerdict`); `ScenarioFilesTest` checks each scenario against its own workload.
@@ -48,11 +48,13 @@ Written and tested with unit tests and a type-check against the server's signatu
 - Task 7: memory (`alloc_mb`, `alloc_kb_per_tick`, `alloc_kb_per_chunk`, `heap_after_gc_max_mb`).
 - Task 8: a stopping world is reported as such; decision 0002 explains why the world `config.json` needs no `Version`.
 - Tasks 9-10: the fake client's protocol (join, teleports, pongs, movement) and its connection; routes and the game's movement speeds.
+- After the laptop check: `heap_after_gc_max_mb` is the heap after the last collection before the window when none falls inside it (an idle world rarely collects).
+- Task 11, first part: scenario parameters can be text (a fake player's route and mode); `PlayerSpec` (`players`, `route`, `mode`, `height`) and `FakePlayers` (join from 203.0.113.N, 30 s limit naming the player, failures after the join reported, leave), tested without the server.
 
 ## Next
 
-- On the laptop: rebuild (`./gradlew build`); one `chunks-generation` comparison: its verdicts unchanged, the new groups `not judged`, the `Detectable from` column filled; one `idle` comparison: `subsystem_other_ms` small, and the notes (unclassified systems, GC threads).
-- Task 11: fake players in the agent and the `players-smoke` scenario; Task 12: encoding and counting packets. Then the focused scenarios (Tasks 13 onwards).
+- Task 11, second part: the `players-smoke` workload and scenario, and the server adapter; then `./bench quick players-smoke` on the laptop. Task 12: encoding and counting packets. Then the focused scenarios (Tasks 13 onwards).
+- Task 13, before judging `subsystem_chunks_ms`: a system's time includes any stop-the-world pause that falls inside it (GC pauses of about 115 ms in `chunks-generation`); in one A/A run that gave `subsystem_network_ms` and `subsystem_physics_ms` a CV of about 200 %. Decide with data how judged subsystem metrics treat it.
 
 ## Notes for the next session
 
@@ -66,6 +68,12 @@ Written and tested with unit tests and a type-check against the server's signatu
 - Nothing.
 
 ## Data measured on the test machine
+
+Plan 2, tasks 1-8 (laptop, server 0.7.7, 8 GB, `-Xlog:gc`, governor `performance`, Turbo Boost off), 2026-12-08:
+
+- `chunks-generation`, right after a build: no false `likely`; the new groups `not judged`; no unclassified system. The first three runs were about 10 % slower than the rest (generation 32.6-33.5 s against 29.2-31.3 s), so the noise was higher than note 0007 (`generation_total_ms` CV 4.6 %, `Detectable from` ~10.5 %).
+- Repeated after `./gradlew --stop` and 5 minutes (10 min of runs, 59-61 s each): within note 0007's range for `inFlight: 32` (`generation_total_ms` 2.0 %, `generation_chunk_p50_ms` 3.8 %, `generation_chunk_p95_ms` 6.1 %, `tick_p95_ms` 4.1 %, `gc_pause_total_ms` 4.2 %); `Detectable from` ~6.5 % for `generation_total_ms`, ~10.5 % for `tick_p95_ms`. So the new probes add no measurable noise (the server records per-system times anyway). Allocation 18.5 GB in the window, 7.9 MB per chunk (CV 1.3 %); generation threads 190 s of CPU, common pool 23 s; 241 ticking systems; `ChunkSavingSystems.Ticking` the most expensive (about 0.4-0.5 s, CV 40 %).
+- `idle` (3 + 3 runs, 10 min 30 s): no false `likely`; `subsystem_other_ms` is 39 % of the grouped time (91 ms of 232 ms in 60 s), all of it known systems (world time, events, trigger volumes, config saving); no collection inside any window, so `heap_after_gc_max_mb` read the heap with its garbage (490 against 2283 MB, since fixed).
 
 Laptop (i5-11400H, CachyOS, server 0.7.7, `-Xms4G -Xmx4G` unless said otherwise, governor `performance`, on AC), 2026-12-07:
 
