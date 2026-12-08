@@ -99,7 +99,8 @@ Mixin stays available for the day we need something the server does not expose.
 
 - The default world is called `default` (`World.DEFAULT`), so its configuration is `universe/worlds/default/config.json` (`WorldConfigProvider`; the server also accepts an older `config.bson`).
 - `WorldConfig` has settings that can remove sources of noise in focused scenarios, among them `IsGameTimePaused`, `ForcedWeather`, `IsSpawningNPC`, `IsAllNPCFrozen`, `IsSavingChunks`, `SaveNewChunks`, `IsUnloadingChunks`, `PregenerateRegion` and `KeepLoadedRegion`.
-- Not yet confirmed: whether the server accepts a `config.json` that only contains some of these fields when it creates a new world. This is checked in the first real run.
+- The server accepts a `config.json` that only contains some of these fields when it creates a new world (confirmed by the runs of plan 1).
+- The orchestrator's `config.json` has no `"Version"` field. `WorldConfig.CODEC` is versioned (`VERSION = 4`); `BuilderCodec` reads a missing `Version` as the initial version and only uses it to decide which fields apply. The only fields with a version range are `SpawnPoint` (0-1), `Instance` (0-2) and `PregenerateRegion` (1-3, deprecated), and `WorldConfig` has no migration step. So the fields the scenarios set are read the same with or without it. `PregenerateRegion` would be ignored without a version; a scenario that set it would fail the world check after preparation (the saved file would lack it), not run silently with a different world. The server writes `"Version": 4` when it saves the world (plan 2, Task 8).
 
 ### Q13. Launcher install folder
 

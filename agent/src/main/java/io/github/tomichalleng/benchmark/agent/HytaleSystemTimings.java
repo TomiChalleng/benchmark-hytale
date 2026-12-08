@@ -26,11 +26,16 @@ public final class HytaleSystemTimings implements SystemTimings {
 
     @Override
     public Map<String, TickSamples> read() {
+        World world;
         try {
-            World world = Universe.get().getWorld(World.DEFAULT);
-            if (world == null) {
-                throw new IllegalStateException("world '" + World.DEFAULT + "' not found");
-            }
+            world = Universe.get().getWorld(World.DEFAULT);
+        } catch (RuntimeException | LinkageError e) {
+            throw new IllegalStateException(TickSourceErrors.describe(e), e);
+        }
+        if (world == null) {
+            throw new IllegalStateException("world '" + World.DEFAULT + "' not found");
+        }
+        try {
             // The metrics are not thread-safe: they are read on the world's own thread.
             return CompletableFuture.supplyAsync(() -> {
                 Map<String, TickSamples> systems = new HashMap<>();
@@ -45,9 +50,10 @@ public final class HytaleSystemTimings implements SystemTimings {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("interrupted while reading the system metrics", e);
-        } catch (LinkageError e) {
-            // For example NoSuchMethodError: a Hytale update changed this API.
-            throw new IllegalStateException("the server API changed: " + e, e);
+        } catch (RuntimeException | LinkageError e) {
+            // A world that is stopping, or (LinkageError, for example NoSuchMethodError) an update
+            // that changed this API.
+            throw new IllegalStateException(TickSourceErrors.describe(e), e);
         }
     }
 

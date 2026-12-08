@@ -42,8 +42,9 @@ public final class HytaleTickSource implements TickSource {
             Thread.currentThread().interrupt();
             throw new TickSourceUnavailableException("interrupted while reading the tick metric", e);
         } catch (RuntimeException | LinkageError e) {
-            // LinkageError (for example NoSuchMethodError): a Hytale update changed this API.
-            throw new TickSourceUnavailableException("the server API changed: " + e, e);
+            // A world that is stopping, or (LinkageError, for example NoSuchMethodError) an update
+            // that changed this API.
+            throw new TickSourceUnavailableException(TickSourceErrors.describe(e), e);
         }
     }
 }
